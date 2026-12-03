@@ -254,6 +254,41 @@ export const BreakTimer = GObject.registerClass({
             this._beginFreshWork();
     }
 
+    getSnapshot() {
+        return {
+            state: this._state,
+            remainingSeconds: this._remainingSeconds,
+            totalSeconds: this._totalSeconds,
+            postponeCount: this._postponeCount,
+            isBreakExtended: this._isBreakExtended,
+        };
+    }
+
+    restoreSnapshot(snapshot) {
+        this._stopCountdown();
+        this._state = snapshot.state;
+        this._remainingSeconds = Math.max(0, snapshot.remainingSeconds);
+        this._totalSeconds = snapshot.totalSeconds;
+        this._postponeCount = snapshot.postponeCount;
+        this._isBreakExtended = snapshot.isBreakExtended;
+
+        this.emit('state-changed', this._state);
+        this.emit('tick');
+
+        if (this._state !== State.WORK && this._state !== State.BREAK)
+            return;
+
+        if (this._remainingSeconds > 0) {
+            this._startCountdown();
+        } else if (this._state === State.WORK) {
+            this._setState(State.WAITING_BREAK);
+            this.emit('work-finished');
+        } else {
+            this._setState(State.WAITING_WORK);
+            this.emit('break-finished');
+        }
+    }
+
     destroy() {
         this._stopCountdown();
 
