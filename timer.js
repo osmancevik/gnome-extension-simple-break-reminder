@@ -1,0 +1,267 @@
+import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
+
+import {
+    State,
+    IndicatorTone,
+    POSTPONE_SECONDS,
+    EXTEND_BREAK_SECONDS,
+    MAX_POSTPONES,
+} from './state.js';
+
+export const BreakTimer = GObject.registerClass({
+    Signals: {
+        'state-changed': {param_types: [GObject.TYPE_STRING]},
+        'tick': {},
+        'work-finished': {},
+        'break-finished': {},
+    },
+}, class BreakTimer extends GObject.Object {
+    _init(settings) {
+        super._init();
+
+        this._settings = settings;
+        this._state = State.IDLE;
+        this._remainingSeconds = 0;
+        this._totalSeconds = 0;
+        this._postponeCount = 0;
+        this._isBreakExtended = false;
+        this._timerId = 0;
+
+        this._settingsHandlerIds = [
+            this._settings.connect('changed::work-duration', () => this._onWorkDurationChanged()),
+            this._settings.connect('changed::break-duration', () => this._onBreakDurationChanged()),
+        ];
+    }
+
+    get state() {
+        return this._state;
+    }
+
+    get remainingSeconds() {
+        return this._remainingSeconds;
+    }
+
+    get totalSeconds() {
+        return this._totalSeconds;
+    }
+
+    get postponeCount() {
+        return this._postponeCount;
+    }
+
+    get canPostpone() {
+        return this._state === State.WAITING_BREAK && this._postponeCount < MAX_POSTPONES;
+    }
+
+    get isBreakExtended() {
+        return this._isBreakExtended;
+    }
+
+    get indicatorTone() {
+        if (this._state === State.IDLE)
+            return IndicatorTone.IDLE;
+
+        if (this._state === State.BREAK || this._state === State.WAITING_WORK)
+            return IndicatorTone.GREEN;
+
+        if (this._postponeCount >= 2)
+            return IndicatorTone.RED;
+
+        return IndicatorTone.BLUE;
+    }
+
+    _getWorkSeconds() {
+        return this._settings.get_int('work-duration') * 60;
+    }
+
+    _getBreakSeconds() {
+        return this._settings.get_int('break-duration') * 60;
+    }
+
+    _onWorkDurationChanged() {
+        // Keep active postpone countdowns fixed at 5 minutes.
+        if (this._state !== State.WORK || this._postponeCount > 0)
+            return;
+
+        const newTotal = this._getWorkSeconds();
+        const delta = newTotal - this._totalSeconds;
+        this._totalSeconds = newTotal;
+        this._remainingSeconds = Math.max(1, Math.min(newTotal, this._remainingSeconds + delta));
+        this.emit('tick');
+    }
+
+    _onBreakDurationChanged() {
+        // Keep active 10-minute extended breaks fixed.
+        if (this._state !== State.BREAK || this._isBreakExtended)
+            return;
+
+        const newTotal = this._getBreakSeconds();
+        const delta = newTotal - this._totalSeconds;
+        this._totalSeconds = newTotal;
+        this._remainingSeconds = Math.max(1, Math.min(newTotal, this._remainingSeconds + delta));
+        this.emit('tick');
+    }
+
+    _setState(newState) {
+        this._state = newState;
+        this.emit('state-changed', newState);
+    }
+
+    _beginFreshWork() {
+        this._stopCountdown();
+        this._postponeCount = 0;
+        this._isBreakExtended = false;
+        this._totalSeconds = this._getWorkSeconds();
+        this._remainingSeconds = this._totalSeconds;
+        this._setState(State.WORK);
+        this.emit('tick');
+        this._startCountdown();
+    }
+
+    _startCountdown() {
+        this._stopCountdown();
+        this._timerId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => this._onTick());
+    }
+
+    _stopCountdown() {
+        if (this._timerId) {
+            GLib.Source.remove(this._timerId);
+            this._timerId = 0;
+        }
+    }
+
+    _onTick() {
+        if (this._state !== State.WORK && this._state !== State.BREAK) {
+            this._timerId = 0;
+            return GLib.SOURCE_REMOVE;
+        }
+
+        this._remainingSeconds = Math.max(0, this._remainingSeconds - 1);
+        this.emit('tick');
+
+        if (this._remainingSeconds > 0)
+            return GLib.SOURCE_CONTINUE;
+
+        this._timerId = 0;
+        if (this._state === State.WORK) {
+            this._setState(State.WAITING_BREAK);
+            this.emit('work-finished');
+        } else {
+            this._setState(State.WAITING_WORK);
+            this.emit('break-finished');
+        }
+
+        return GLib.SOURCE_REMOVE;
+    }
+
+    start() {
+        this._beginFreshWork();
+    }
+
+    startBreak() {
+        if (this._state === State.IDLE)
+            return false;
+
+        this._stopCountdown();
+        this._postponeCount = 0;
+        this._isBreakExtended = false;
+        this._totalSeconds = this._getBreakSeconds();
+        this._remainingSeconds = this._totalSeconds;
+        this._setState(State.BREAK);
+        this.emit('tick');
+        this._startCountdown();
+        return true;
+    }
+
+    postponeBreak() {
+        if (!this.canPostpone)
+            return false;
+
+        this._stopCountdown();
+        this._postponeCount += 1;
+        this._isBreakExtended = false;
+        this._totalSeconds = POSTPONE_SECONDS;
+        this._remainingSeconds = POSTPONE_SECONDS;
+        this._setState(State.WORK);
+        this.emit('tick');
+        this._startCountdown();
+        return true;
+    }
+
+    skipBreak() {
+        if (this._state !== State.WAITING_BREAK)
+            return false;
+
+        this._beginFreshWork();
+        return true;
+    }
+
+    endBreakEarly() {
+        if (this._state !== State.BREAK && this._state !== State.WAITING_WORK)
+            return false;
+
+        this._beginFreshWork();
+        return true;
+    }
+
+    resumeWork() {
+        if (this._state !== State.WAITING_WORK && this._state !== State.BREAK)
+            return false;
+
+        this._beginFreshWork();
+        return true;
+    }
+
+    extendBreak() {
+        if (this._state !== State.WAITING_WORK)
+            return false;
+
+        this._stopCountdown();
+        this._isBreakExtended = true;
+        this._totalSeconds = EXTEND_BREAK_SECONDS;
+        this._remainingSeconds = EXTEND_BREAK_SECONDS;
+        this._setState(State.BREAK);
+        this.emit('tick');
+        this._startCountdown();
+        return true;
+    }
+
+    resetWorkTimer() {
+        if (this._state !== State.WORK && this._state !== State.WAITING_BREAK)
+            return false;
+
+        this._beginFreshWork();
+        return true;
+    }
+
+    setIdle(idle) {
+        if (idle) {
+            if (this._state === State.IDLE)
+                return;
+
+            this._stopCountdown();
+            this._postponeCount = 0;
+            this._isBreakExtended = false;
+            this._totalSeconds = 0;
+            this._remainingSeconds = 0;
+            this._setState(State.IDLE);
+            this.emit('tick');
+            return;
+        }
+
+        if (this._state === State.IDLE)
+            this._beginFreshWork();
+    }
+
+    destroy() {
+        this._stopCountdown();
+
+        if (this._settings) {
+            for (const id of this._settingsHandlerIds)
+                this._settings.disconnect(id);
+        }
+        this._settingsHandlerIds = [];
+        this._settings = null;
+    }
+});
