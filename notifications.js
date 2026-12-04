@@ -109,17 +109,14 @@ class FloatingNotice {
                 : 'Time for a Break';
 
             this._addButton('Start Break', 'sbr-button-primary', () => this._timer.startBreak());
-            if (canPostpone) {
-                const label = this._timer.isWorkTestMode ? 'Postpone (+10s)' : 'Postpone (+5m)';
-                this._addButton(label, 'sbr-button-secondary', () => this._timer.postponeBreak());
-            } else {
+            if (canPostpone)
+                this._addButton('Postpone (+5m)', 'sbr-button-secondary', () => this._timer.postponeBreak());
+            else
                 this._addButton('Skip Break', 'sbr-button-secondary', () => this._timer.skipBreak());
-            }
         } else if (state === State.WAITING_WORK) {
             this._titleLabel.text = 'Break Complete';
             this._addButton('Resume Work', 'sbr-button-primary', () => this._timer.resumeWork());
-            const label = this._timer.isBreakTestMode ? 'Extend (+10s)' : 'Extend (+10m)';
-            this._addButton(label, 'sbr-button-secondary', () => this._timer.extendBreak());
+            this._addButton('Extend (+10m)', 'sbr-button-secondary', () => this._timer.extendBreak());
         }
     }
 

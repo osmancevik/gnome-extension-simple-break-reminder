@@ -6,7 +6,6 @@ import {
     IndicatorTone,
     POSTPONE_SECONDS,
     EXTEND_BREAK_SECONDS,
-    TEST_DURATION_SECONDS,
     MAX_POSTPONES,
 } from './state.js';
 
@@ -60,14 +59,6 @@ export const BreakTimer = GObject.registerClass({
         return this._isBreakExtended;
     }
 
-    get isWorkTestMode() {
-        return this._settings?.get_int('work-duration') === 0;
-    }
-
-    get isBreakTestMode() {
-        return this._settings?.get_int('break-duration') === 0;
-    }
-
     get indicatorTone() {
         if (this._state === State.IDLE)
             return IndicatorTone.IDLE;
@@ -82,29 +73,17 @@ export const BreakTimer = GObject.registerClass({
     }
 
     _getWorkSeconds() {
-        const minutes = this._settings.get_int('work-duration');
-        return minutes === 0 ? TEST_DURATION_SECONDS : minutes * 60;
+        return this._settings.get_int('work-duration') * 60;
     }
 
     _getBreakSeconds() {
-        const minutes = this._settings.get_int('break-duration');
-        return minutes === 0 ? TEST_DURATION_SECONDS : minutes * 60;
-    }
-
-    _getPostponeSeconds() {
-        return this.isWorkTestMode ? TEST_DURATION_SECONDS : POSTPONE_SECONDS;
-    }
-
-    _getExtendBreakSeconds() {
-        return this.isBreakTestMode ? TEST_DURATION_SECONDS : EXTEND_BREAK_SECONDS;
+        return this._settings.get_int('break-duration') * 60;
     }
 
     _applyDurationChange(newTotal) {
         const delta = newTotal - this._totalSeconds;
         this._totalSeconds = newTotal;
-        this._remainingSeconds = newTotal === TEST_DURATION_SECONDS
-            ? TEST_DURATION_SECONDS
-            : Math.max(1, Math.min(newTotal, this._remainingSeconds + delta));
+        this._remainingSeconds = Math.max(1, Math.min(newTotal, this._remainingSeconds + delta));
         this.emit('tick');
     }
 
@@ -204,9 +183,8 @@ export const BreakTimer = GObject.registerClass({
         this._stopCountdown();
         this._postponeCount += 1;
         this._isBreakExtended = false;
-        const duration = this._getPostponeSeconds();
-        this._totalSeconds = duration;
-        this._remainingSeconds = duration;
+        this._totalSeconds = POSTPONE_SECONDS;
+        this._remainingSeconds = POSTPONE_SECONDS;
         this._setState(State.WORK);
         this.emit('tick');
         this._startCountdown();
@@ -243,9 +221,8 @@ export const BreakTimer = GObject.registerClass({
 
         this._stopCountdown();
         this._isBreakExtended = true;
-        const duration = this._getExtendBreakSeconds();
-        this._totalSeconds = duration;
-        this._remainingSeconds = duration;
+        this._totalSeconds = EXTEND_BREAK_SECONDS;
+        this._remainingSeconds = EXTEND_BREAK_SECONDS;
         this._setState(State.BREAK);
         this.emit('tick');
         this._startCountdown();

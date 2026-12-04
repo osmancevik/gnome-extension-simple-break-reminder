@@ -142,24 +142,16 @@ export class DynamicIsland {
             x_expand: true,
         });
 
-        this._workControl = this._createStepperRow('Work', (current, direction) => {
-            let next;
-            if (direction < 0)
-                next = current <= WORK_MIN ? 0 : Math.max(WORK_MIN, current - WORK_STEP);
-            else
-                next = current === 0 ? WORK_MIN : Math.min(WORK_MAX, current + WORK_STEP);
+        this._workControl = this._createStepperRow('Work', value => {
+            const next = Math.max(WORK_MIN, Math.min(WORK_MAX, value));
             this._settings.set_int('work-duration', next);
-        });
+        }, WORK_STEP);
         prefsBox.add_child(this._workControl.row);
 
-        this._breakControl = this._createStepperRow('Break', (current, direction) => {
-            let next;
-            if (direction < 0)
-                next = current <= BREAK_MIN ? 0 : Math.max(BREAK_MIN, current - BREAK_STEP);
-            else
-                next = current === 0 ? BREAK_MIN : Math.min(BREAK_MAX, current + BREAK_STEP);
+        this._breakControl = this._createStepperRow('Break', value => {
+            const next = Math.max(BREAK_MIN, Math.min(BREAK_MAX, value));
             this._settings.set_int('break-duration', next);
-        });
+        }, BREAK_STEP);
         prefsBox.add_child(this._breakControl.row);
 
         const soundRow = new St.BoxLayout({
@@ -189,7 +181,7 @@ export class DynamicIsland {
         this._bodyContent.add_child(prefsBox);
     }
 
-    _createStepperRow(title, onStep) {
+    _createStepperRow(title, onChange, step) {
         const row = new St.BoxLayout({
             style_class: 'sbr-pref-row',
             x_expand: true,
@@ -221,8 +213,8 @@ export class DynamicIsland {
         });
 
         let currentValue = 0;
-        minusBtn.connect('clicked', () => onStep(currentValue, -1));
-        plusBtn.connect('clicked', () => onStep(currentValue, 1));
+        minusBtn.connect('clicked', () => onChange(currentValue - step));
+        plusBtn.connect('clicked', () => onChange(currentValue + step));
 
         controls.add_child(minusBtn);
         controls.add_child(valueLabel);
@@ -233,7 +225,7 @@ export class DynamicIsland {
             row,
             update(value, min, max) {
                 currentValue = value;
-                valueLabel.text = value === 0 ? '10 sec' : `${value} min`;
+                valueLabel.text = `${value} min`;
                 minusBtn.reactive = value > min;
                 minusBtn.opacity = value > min ? 255 : 100;
                 plusBtn.reactive = value < max;
@@ -290,9 +282,7 @@ export class DynamicIsland {
     }
 
     _syncActions() {
-        const workTest = this._timer.isWorkTestMode;
-        const breakTest = this._timer.isBreakTestMode;
-        const key = `${this._timer.state}:${this._timer.canPostpone}:${workTest}:${breakTest}`;
+        const key = `${this._timer.state}:${this._timer.canPostpone}`;
         if (key === this._lastActionsKey)
             return;
         this._lastActionsKey = key;
@@ -314,8 +304,7 @@ export class DynamicIsland {
                 this.close();
             });
             if (canPostpone) {
-                const label = workTest ? 'Postpone (+10s)' : 'Postpone (+5m)';
-                this._addActionButton(label, 'sbr-button-secondary', () => {
+                this._addActionButton('Postpone (+5m)', 'sbr-button-secondary', () => {
                     this._timer.postponeBreak();
                     this.close();
                 });
@@ -330,8 +319,7 @@ export class DynamicIsland {
                 this._timer.resumeWork();
                 this.close();
             });
-            const label = breakTest ? 'Extend (+10s)' : 'Extend (+10m)';
-            this._addActionButton(label, 'sbr-button-secondary', () => {
+            this._addActionButton('Extend (+10m)', 'sbr-button-secondary', () => {
                 this._timer.extendBreak();
                 this.close();
             });
@@ -349,10 +337,9 @@ export class DynamicIsland {
     }
 
     _syncPreferences() {
-        this._workControl.update(this._settings.get_int('work-duration'), 0, WORK_MAX);
-        this._breakControl.update(this._settings.get_int('break-duration'), 0, BREAK_MAX);
+        this._workControl.update(this._settings.get_int('work-duration'), WORK_MIN, WORK_MAX);
+        this._breakControl.update(this._settings.get_int('break-duration'), BREAK_MIN, BREAK_MAX);
         this._soundSwitch.state = this._settings.get_boolean('sound-enabled');
-        this._syncActions();
     }
 
     _getAnchorGeometry() {
