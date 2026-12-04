@@ -1,1 +1,210 @@
-/* Styles for Simple Break Reminder */
+/* Panel Pill Indicator */
+
+.sbr-panel-button {
+    -minimum-hpadding: 6px;
+    -natural-hpadding: 6px;
+}
+
+.sbr-pill {
+    width: 28px;
+    height: 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    transition-duration: 240ms;
+}
+
+.sbr-pill.sbr-tone-blue {
+    background-color: #3584e4;
+    box-shadow: 0 0 8px rgba(53, 132, 228, 0.35);
+}
+
+.sbr-pill.sbr-tone-red {
+    background-color: #ed333b;
+    box-shadow: 0 0 9px rgba(237, 51, 59, 0.42);
+}
+
+.sbr-pill.sbr-tone-green {
+    background-color: #2ec27e;
+    box-shadow: 0 0 8px rgba(46, 194, 126, 0.35);
+}
+
+.sbr-pill.sbr-tone-idle {
+    background-color: rgba(192, 191, 188, 0.42);
+    box-shadow: none;
+}
+
+/* Dynamic Island Overlay */
+
+.sbr-backdrop {
+    background-color: transparent;
+}
+
+.sbr-island {
+    background-color: #36363a;
+    border: 1px solid #424247;
+    border-radius: 16px;
+    box-shadow: 0 2px 6px 0 rgba(0, 0, 0, 0.24);
+    color: #ffffff;
+}
+
+.sbr-header-bar {
+    border-radius: 15px;
+    transition-duration: 240ms;
+}
+
+.sbr-tone-blue .sbr-header-bar {
+    background-color: #3584e4;
+}
+
+.sbr-tone-red .sbr-header-bar {
+    background-color: #ed333b;
+}
+
+.sbr-tone-green .sbr-header-bar {
+    background-color: #2ec27e;
+}
+
+.sbr-tone-idle .sbr-header-bar {
+    background-color: rgba(192, 191, 188, 0.42);
+}
+
+.sbr-header-content {
+    padding: 0 14px;
+    spacing: 8px;
+}
+
+.sbr-island-content {
+    padding: 12px 16px 14px 16px;
+    spacing: 10px;
+}
+
+.sbr-status-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.sbr-header-timer {
+    font-size: 13px;
+    font-weight: 700;
+    color: #ffffff;
+    font-feature-settings: "tnum";
+}
+
+.sbr-tone-green .sbr-status-label,
+.sbr-tone-green .sbr-header-timer {
+    color: #0b2418;
+}
+
+/* Action Buttons */
+
+.sbr-actions-row {
+    spacing: 8px;
+    margin-top: 2px;
+}
+
+.sbr-button {
+    border-radius: 12px;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    transition-duration: 150ms;
+}
+
+.sbr-button-primary {
+    background-color: #3584e4;
+    color: #ffffff;
+}
+
+.sbr-button-primary:hover {
+    background-color: #4a93eb;
+}
+
+.sbr-button-primary:active {
+    background-color: #2973cc;
+}
+
+.sbr-tone-green .sbr-button-primary {
+    background-color: #2ec27e;
+    color: #0b2418;
+}
+
+.sbr-tone-green .sbr-button-primary:hover {
+    background-color: #3cd08c;
+}
+
+.sbr-tone-red .sbr-button-primary {
+    background-color: #ed333b;
+    color: #ffffff;
+}
+
+.sbr-tone-red .sbr-button-primary:hover {
+    background-color: #f34b52;
+}
+
+.sbr-button-secondary {
+    background-color: rgba(255, 255, 255, 0.09);
+    color: #f6f5f4;
+}
+
+.sbr-button-secondary:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.sbr-button-secondary:active {
+    background-color: rgba(255, 255, 255, 0.22);
+}
+
+/* Divider & Quick Preferences */
+
+.sbr-divider {
+    height: 1px;
+    background-color: rgba(255, 255, 255, 0.10);
+    margin: 4px 0;
+}
+
+.sbr-prefs {
+    spacing: 8px;
+}
+
+.sbr-pref-row {
+    spacing: 8px;
+}
+
+.sbr-pref-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.sbr-stepper {
+    spacing: 6px;
+}
+
+.sbr-stepper-button {
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.09);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.sbr-stepper-button:hover {
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
+.sbr-stepper-value {
+    min-width: 48px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: #ffffff;
+    font-feature-settings: "tnum";
+}
+
+.sbr-switch-button {
+    padding: 0;
+    background-color: transparent;
+}
