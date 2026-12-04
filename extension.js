@@ -25,13 +25,19 @@ export default class SimpleBreakReminderExtension extends Extension {
 
         this._lifecycle.start();
 
-        this._indicator = new BreakIndicator(this._timer, () => this._island?.toggle());
+        this._indicator = new BreakIndicator(this._timer, () => {
+            this._notifications?.hideFloatingNotice();
+            this._island?.toggle();
+        });
         Main.panel.addToStatusArea(this.uuid, this._indicator, getLeftPanelIndex(), 'left');
 
         this._island = new DynamicIsland(this._settings, this._timer, this._indicator);
         this._overlay = new BreakDimmingOverlay(this._timer);
         this._notifications = new NotificationController(
             this.dir, this._settings, this._timer, this._island);
+
+        if (lockSnapshot)
+            this._notifications.syncPendingReminder();
     }
 
     disable() {

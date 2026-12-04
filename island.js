@@ -38,6 +38,7 @@ export class DynamicIsland {
         this._indicator = indicator;
 
         this._isOpen = false;
+        this._isReminderMode = false;
         this._stageEventId = 0;
         this._repositionIdleId = 0;
         this._lastActionsKey = '';
@@ -126,6 +127,15 @@ export class DynamicIsland {
             this._settings.connect('changed::break-duration', () => this._syncPreferences()),
             this._settings.connect('changed::sound-enabled', () => this._syncPreferences()),
         ];
+
+        this._monitorsChangedId = Main.layoutManager.connect('monitors-changed', () => {
+            if (!this._isOpen)
+                return;
+
+            if (this._backdrop.visible)
+                this._backdrop.set_size(global.stage.width, global.stage.height);
+            this.reposition();
+        });
 
         this._syncAll();
         this._syncPreferences();
@@ -251,6 +261,13 @@ export class DynamicIsland {
         this._syncStatus();
         this._syncTimerDisplay();
         this._syncActions();
+
+        if (this._isOpen && this._isReminderMode &&
+            this._timer.state !== State.WAITING_BREAK &&
+            this._timer.state !== State.WAITING_WORK) {
+            this.close();
+            return;
+        }
 
         if (this._isOpen)
             this.reposition();
@@ -401,6 +418,7 @@ export class DynamicIsland {
     }
 
     _configureDismissal(dismissOnOutsideClick) {
+        this._isReminderMode = !dismissOnOutsideClick;
         this._disconnectStageEscape();
         if (!dismissOnOutsideClick) {
             this._backdrop.hide();
@@ -503,6 +521,7 @@ export class DynamicIsland {
             return;
 
         this._isOpen = false;
+        this._isReminderMode = false;
         this._disconnectStageEscape();
         this._backdrop.hide();
 
@@ -555,6 +574,11 @@ export class DynamicIsland {
         if (!this._isOpen)
             return;
 
+        if (this._monitorsChangedId) {
+            Main.layoutManager.disconnect(this._monitorsChangedId);
+            this._monitorsChangedId = 0;
+        }
+
         if (this._repositionIdleId) {
             GLib.Source.remove(this._repositionIdleId);
             this._repositionIdleId = 0;
@@ -592,6 +616,11 @@ export class DynamicIsland {
     destroy() {
         this._isOpen = false;
         this._disconnectStageEscape();
+
+        if (this._monitorsChangedId) {
+            Main.layoutManager.disconnect(this._monitorsChangedId);
+            this._monitorsChangedId = 0;
+        }
 
         if (this._repositionIdleId) {
             GLib.Source.remove(this._repositionIdleId);

@@ -33,6 +33,7 @@ class FloatingNotice {
     constructor(timer) {
         this._timer = timer;
         this._visible = false;
+        this._monitorIndex = -1;
 
         this._container = new St.Widget({
             style_class: `sbr-floating-notice sbr-tone-${IndicatorTone.BLUE}`,
@@ -87,6 +88,18 @@ class FloatingNotice {
         this._container.add_child(body);
 
         Main.uiGroup.add_child(this._container);
+
+        this._monitorsChangedId = Main.layoutManager.connect('monitors-changed', () => {
+            if (!this._visible)
+                return;
+
+            const monitor = Main.layoutManager.monitors[this._monitorIndex] ??
+                Main.layoutManager.primaryMonitor ?? {x: 0, y: 0};
+            this._container.set_position(
+                Math.round(monitor.x + NOTICE_MARGIN),
+                Math.round(monitor.y + NOTICE_MARGIN)
+            );
+        });
     }
 
     _syncContent() {
@@ -132,6 +145,7 @@ class FloatingNotice {
         this._syncContent();
 
         const targetMonitor = monitor ?? Main.layoutManager.primaryMonitor ?? {x: 0, y: 0};
+        this._monitorIndex = targetMonitor.index ?? -1;
         this._container.remove_all_transitions();
         this._container.set_position(
             Math.round(targetMonitor.x + NOTICE_MARGIN),
@@ -170,6 +184,12 @@ class FloatingNotice {
 
     destroy() {
         this._visible = false;
+
+        if (this._monitorsChangedId) {
+            Main.layoutManager.disconnect(this._monitorsChangedId);
+            this._monitorsChangedId = 0;
+        }
+
         this._container.remove_all_transitions();
         this._container.get_parent()?.remove_child(this._container);
         this._container.destroy();
@@ -214,9 +234,7 @@ export class NotificationController {
         }
     }
 
-    _onReminder(soundFilename, soundDescription) {
-        this._playSound(soundFilename, soundDescription);
-
+    _showReminderUI() {
         const fullscreenMonitor = getFullscreenMonitor();
         if (fullscreenMonitor) {
             if (this._island.isOpen)
@@ -226,6 +244,21 @@ export class NotificationController {
             this._floatingNotice.hide();
             this._island.open({dismissOnOutsideClick: false});
         }
+    }
+
+    _onReminder(soundFilename, soundDescription) {
+        this._playSound(soundFilename, soundDescription);
+        this._showReminderUI();
+    }
+
+    hideFloatingNotice() {
+        this._floatingNotice.hide();
+    }
+
+    syncPendingReminder() {
+        const {state} = this._timer;
+        if (state === State.WAITING_BREAK || state === State.WAITING_WORK)
+            this._showReminderUI();
     }
 
     destroy() {
