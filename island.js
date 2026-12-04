@@ -146,16 +146,24 @@ export class DynamicIsland {
             x_expand: true,
         });
 
-        this._workControl = this._createStepperRow('Work', value => {
-            const next = Math.max(WORK_MIN, Math.min(WORK_MAX, value));
+        this._workControl = this._createStepperRow('Work', (current, direction) => {
+            let next;
+            if (direction < 0)
+                next = current <= WORK_MIN ? 0 : Math.max(WORK_MIN, current - WORK_STEP);
+            else
+                next = current === 0 ? WORK_MIN : Math.min(WORK_MAX, current + WORK_STEP);
             this._settings.set_int('work-duration', next);
-        }, WORK_STEP);
+        });
         prefsBox.add_child(this._workControl.row);
 
-        this._breakControl = this._createStepperRow('Break', value => {
-            const next = Math.max(BREAK_MIN, Math.min(BREAK_MAX, value));
+        this._breakControl = this._createStepperRow('Break', (current, direction) => {
+            let next;
+            if (direction < 0)
+                next = current <= BREAK_MIN ? 0 : Math.max(BREAK_MIN, current - BREAK_STEP);
+            else
+                next = current === 0 ? BREAK_MIN : Math.min(BREAK_MAX, current + BREAK_STEP);
             this._settings.set_int('break-duration', next);
-        }, BREAK_STEP);
+        });
         prefsBox.add_child(this._breakControl.row);
 
         const soundRow = new St.BoxLayout({
@@ -185,7 +193,7 @@ export class DynamicIsland {
         this._bodyContent.add_child(prefsBox);
     }
 
-    _createStepperRow(title, onChange, step) {
+    _createStepperRow(title, onStep) {
         const row = new St.BoxLayout({
             style_class: 'sbr-pref-row',
             x_expand: true,
@@ -217,8 +225,8 @@ export class DynamicIsland {
         });
 
         let currentValue = 0;
-        minusBtn.connect('clicked', () => onChange(currentValue - step));
-        plusBtn.connect('clicked', () => onChange(currentValue + step));
+        minusBtn.connect('clicked', () => onStep(currentValue, -1));
+        plusBtn.connect('clicked', () => onStep(currentValue, 1));
 
         controls.add_child(minusBtn);
         controls.add_child(valueLabel);
@@ -229,7 +237,7 @@ export class DynamicIsland {
             row,
             update(value, min, max) {
                 currentValue = value;
-                valueLabel.text = `${value} min`;
+                valueLabel.text = value === 0 ? '10 sec' : `${value} min`;
                 minusBtn.reactive = value > min;
                 minusBtn.opacity = value > min ? 255 : 100;
                 plusBtn.reactive = value < max;
@@ -279,7 +287,9 @@ export class DynamicIsland {
     }
 
     _syncActions() {
-        const key = `${this._timer.state}:${this._timer.canPostpone}`;
+        const workTest = this._timer.isWorkTestMode;
+        const breakTest = this._timer.isBreakTestMode;
+        const key = `${this._timer.state}:${this._timer.canPostpone}:${workTest}:${breakTest}`;
         if (key === this._lastActionsKey)
             return;
         this._lastActionsKey = key;
@@ -296,14 +306,32 @@ export class DynamicIsland {
         } else if (state === State.IDLE) {
             this._addActionButton('Resume', 'sbr-button-primary', () => this._timer.setIdle(false));
         } else if (state === State.WAITING_BREAK) {
-            this._addActionButton('Start Break', 'sbr-button-primary', () => this._timer.startBreak());
-            if (canPostpone)
-                this._addActionButton('Postpone (+5m)', 'sbr-button-secondary', () => this._timer.postponeBreak());
-            else
-                this._addActionButton('Skip Break', 'sbr-button-secondary', () => this._timer.skipBreak());
+            this._addActionButton('Start Break', 'sbr-button-primary', () => {
+                this._timer.startBreak();
+                this.close();
+            });
+            if (canPostpone) {
+                const label = workTest ? 'Postpone (+10s)' : 'Postpone (+5m)';
+                this._addActionButton(label, 'sbr-button-secondary', () => {
+                    this._timer.postponeBreak();
+                    this.close();
+                });
+            } else {
+                this._addActionButton('Skip Break', 'sbr-button-secondary', () => {
+                    this._timer.skipBreak();
+                    this.close();
+                });
+            }
         } else if (state === State.WAITING_WORK) {
-            this._addActionButton('Resume Work', 'sbr-button-primary', () => this._timer.resumeWork());
-            this._addActionButton('Extend (+10m)', 'sbr-button-secondary', () => this._timer.extendBreak());
+            this._addActionButton('Resume Work', 'sbr-button-primary', () => {
+                this._timer.resumeWork();
+                this.close();
+            });
+            const label = breakTest ? 'Extend (+10s)' : 'Extend (+10m)';
+            this._addActionButton(label, 'sbr-button-secondary', () => {
+                this._timer.extendBreak();
+                this.close();
+            });
         }
     }
 
@@ -318,21 +346,30 @@ export class DynamicIsland {
     }
 
     _syncPreferences() {
-        this._workControl.update(this._settings.get_int('work-duration'), WORK_MIN, WORK_MAX);
-        this._breakControl.update(this._settings.get_int('break-duration'), BREAK_MIN, BREAK_MAX);
+        this._workControl.update(this._settings.get_int('work-duration'), 0, WORK_MAX);
+        this._breakControl.update(this._settings.get_int('break-duration'), 0, BREAK_MAX);
         this._soundSwitch.state = this._settings.get_boolean('sound-enabled');
+        this._syncActions();
     }
 
     _getAnchorGeometry() {
         const pill = this._indicator.getPillActor();
-        const [pillX, pillY] = pill.get_transformed_position();
-        const [pillW, pillH] = pill.get_transformed_size();
+        const [pillX, allocPillY] = pill.get_transformed_position();
+        const [allocPillW, allocPillH] = pill.get_transformed_size();
+        const [, natPillW] = pill.get_preferred_width(-1);
+        const [, natPillH] = pill.get_preferred_height(-1);
         const monitor = Main.layoutManager.primaryMonitor ?? {
             x: 0,
             y: 0,
             width: global.stage.width,
             height: global.stage.height,
         };
+
+        const pillW = Math.max(Math.round(natPillW || allocPillW), 1);
+        const pillH = Math.max(Math.round(natPillH || allocPillH), 1);
+        const pillY = pillH !== Math.round(allocPillH)
+            ? Math.round(monitor.y + (Main.panel.height - pillH) / 2)
+            : Math.round(allocPillY);
 
         const targetW = ISLAND_WIDTH;
         const [, bodyNatH] = this._bodyContent.get_preferred_height(ISLAND_WIDTH - 2);
@@ -346,9 +383,9 @@ export class DynamicIsland {
 
         return {
             pillX: Math.round(pillX),
-            pillY: Math.round(pillY),
-            pillW: Math.max(Math.round(pillW), 1),
-            pillH: Math.max(Math.round(pillH), 1),
+            pillY,
+            pillW,
+            pillH,
             targetX,
             targetY,
             targetW,
@@ -363,34 +400,44 @@ export class DynamicIsland {
         }
     }
 
+    _configureDismissal(dismissOnOutsideClick) {
+        this._disconnectStageEscape();
+        if (!dismissOnOutsideClick) {
+            this._backdrop.hide();
+            return;
+        }
+
+        this._backdrop.set_position(0, 0);
+        this._backdrop.set_size(global.stage.width, global.stage.height);
+        this._backdrop.show();
+
+        this._stageEventId = global.stage.connect('captured-event', (_stage, event) => {
+            if (event.type() === Clutter.EventType.KEY_PRESS &&
+                event.get_key_symbol() === Clutter.KEY_Escape) {
+                this.close();
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
+    }
+
     open(options = {}) {
         const dismissOnOutsideClick = options.dismissOnOutsideClick ?? true;
 
         this._syncAll();
         this._syncPreferences();
 
+        if (this._isOpen) {
+            this._configureDismissal(dismissOnOutsideClick);
+            return;
+        }
+
         this._container.remove_all_transitions();
         this._headerBar.remove_all_transitions();
         this._headerContent.remove_all_transitions();
         this._bodyContent.remove_all_transitions();
 
-        this._disconnectStageEscape();
-        if (dismissOnOutsideClick) {
-            this._backdrop.set_position(0, 0);
-            this._backdrop.set_size(global.stage.width, global.stage.height);
-            this._backdrop.show();
-
-            this._stageEventId = global.stage.connect('captured-event', (_stage, event) => {
-                if (event.type() === Clutter.EventType.KEY_PRESS &&
-                    event.get_key_symbol() === Clutter.KEY_Escape) {
-                    this.close();
-                    return Clutter.EVENT_STOP;
-                }
-                return Clutter.EVENT_PROPAGATE;
-            });
-        } else {
-            this._backdrop.hide();
-        }
+        this._configureDismissal(dismissOnOutsideClick);
 
         // Show container before measuring so St resolves theme styles cleanly.
         this._container.opacity = 0;

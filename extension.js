@@ -5,6 +5,8 @@ import {BreakTimer} from './timer.js';
 import {SystemLifecycle} from './lifecycle.js';
 import {BreakIndicator, getLeftPanelIndex} from './indicator.js';
 import {DynamicIsland} from './island.js';
+import {BreakDimmingOverlay} from './overlay.js';
+import {NotificationController} from './notifications.js';
 
 export default class SimpleBreakReminderExtension extends Extension {
     enable() {
@@ -27,6 +29,9 @@ export default class SimpleBreakReminderExtension extends Extension {
         Main.panel.addToStatusArea(this.uuid, this._indicator, getLeftPanelIndex(), 'left');
 
         this._island = new DynamicIsland(this._settings, this._timer, this._indicator);
+        this._overlay = new BreakDimmingOverlay(this._timer);
+        this._notifications = new NotificationController(
+            this.dir, this._settings, this._timer, this._island);
     }
 
     disable() {
@@ -39,6 +44,12 @@ export default class SimpleBreakReminderExtension extends Extension {
         } else {
             this._lockSnapshot = null;
         }
+
+        this._notifications?.destroy();
+        this._notifications = null;
+
+        this._overlay?.destroy();
+        this._overlay = null;
 
         this._island?.destroy();
         this._island = null;
