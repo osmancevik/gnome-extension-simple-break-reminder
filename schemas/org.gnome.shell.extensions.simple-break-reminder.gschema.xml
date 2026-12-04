@@ -4,17 +4,17 @@
           path="/org/gnome/shell/extensions/simple-break-reminder/">
 
     <key name="work-duration" type="i">
-      <range min="30" max="90"/>
+      <range min="0" max="90"/>
       <default>50</default>
       <summary>Work duration in minutes</summary>
-      <description>Length of a work session before a break reminder is shown (30 to 90 minutes).</description>
+      <description>Length of a work session before a break reminder is shown (30 to 90 minutes, or 0 for 10-second test mode).</description>
     </key>
 
     <key name="break-duration" type="i">
-      <range min="5" max="20"/>
+      <range min="0" max="20"/>
       <default>10</default>
       <summary>Break duration in minutes</summary>
-      <description>Length of a break session (5 to 20 minutes).</description>
+      <description>Length of a break session (5 to 20 minutes, or 0 for 10-second test mode).</description>
     </key>
 
     <key name="sound-enabled" type="b">
