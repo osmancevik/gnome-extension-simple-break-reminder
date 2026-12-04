@@ -5,7 +5,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 
-import {IndicatorTone} from './state.js';
+import {State, IndicatorTone} from './state.js';
 
 const TONE_CLASSES = [
     `sbr-tone-${IndicatorTone.BLUE}`,
@@ -13,6 +13,13 @@ const TONE_CLASSES = [
     `sbr-tone-${IndicatorTone.GREEN}`,
     `sbr-tone-${IndicatorTone.IDLE}`,
 ];
+
+function formatDuration(seconds) {
+    const clamped = Math.max(0, Math.floor(seconds));
+    const mins = Math.floor(clamped / 60);
+    const secs = clamped % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 
 /**
  * Connect a primary click/tap handler compatible with GNOME 45-51.
@@ -63,17 +70,25 @@ class BreakIndicator extends PanelMenu.Button {
 
         this.add_style_class_name('sbr-panel-button');
 
-        this._pill = new St.Widget({
+        this._pill = new St.BoxLayout({
             style_class: `sbr-pill sbr-tone-${IndicatorTone.BLUE}`,
             y_align: Clutter.ActorAlign.CENTER,
             x_align: Clutter.ActorAlign.CENTER,
         });
+
+        this._breakLabel = new St.Label({
+            style_class: 'sbr-pill-label',
+            y_align: Clutter.ActorAlign.CENTER,
+            visible: false,
+        });
+        this._pill.add_child(this._breakLabel);
         this.add_child(this._pill);
 
         this._disconnectClick = connectClick(this, () => this._onToggle?.());
-        this._stateChangedId = this._timer.connect('state-changed', () => this._updateTone());
+        this._stateChangedId = this._timer.connect('state-changed', () => this._updateState());
+        this._tickId = this._timer.connect('tick', () => this._updateBreakLabel());
 
-        this._updateTone();
+        this._updateState();
     }
 
     getPillActor() {
@@ -84,11 +99,28 @@ class BreakIndicator extends PanelMenu.Button {
         this._pill.opacity = expanded ? 0 : 255;
     }
 
-    _updateTone() {
+    _updateState() {
         for (const cls of TONE_CLASSES)
             this._pill.remove_style_class_name(cls);
 
         this._pill.add_style_class_name(`sbr-tone-${this._timer.indicatorTone}`);
+
+        const inBreak = this._timer.state === State.BREAK;
+        if (inBreak) {
+            this._pill.add_style_class_name('sbr-pill-break');
+            this._breakLabel.show();
+            this._updateBreakLabel();
+        } else {
+            this._pill.remove_style_class_name('sbr-pill-break');
+            this._breakLabel.hide();
+        }
+    }
+
+    _updateBreakLabel() {
+        if (this._timer.state !== State.BREAK)
+            return;
+
+        this._breakLabel.text = `Break  ${formatDuration(this._timer.remainingSeconds)}`;
     }
 
     destroy() {
@@ -100,6 +132,11 @@ class BreakIndicator extends PanelMenu.Button {
         if (this._stateChangedId && this._timer) {
             this._timer.disconnect(this._stateChangedId);
             this._stateChangedId = 0;
+        }
+
+        if (this._tickId && this._timer) {
+            this._timer.disconnect(this._tickId);
+            this._tickId = 0;
         }
 
         this._onToggle = null;
