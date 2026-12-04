@@ -13,6 +13,19 @@
     transition-duration: 240ms;
 }
 
+.sbr-pill.sbr-pill-break {
+    width: auto;
+    height: 20px;
+    padding: 0 10px;
+}
+
+.sbr-pill-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #ffffff;
+    font-feature-settings: "tnum";
+}
+
 .sbr-pill.sbr-tone-blue {
     background-color: #3584e4;
     box-shadow: 0 0 8px rgba(53, 132, 228, 0.35);
@@ -91,11 +104,6 @@
     font-feature-settings: "tnum";
 }
 
-.sbr-tone-green .sbr-status-label,
-.sbr-tone-green .sbr-header-timer {
-    color: #0b2418;
-}
-
 /* Action Buttons */
 
 .sbr-actions-row {
@@ -126,7 +134,7 @@
 
 .sbr-tone-green .sbr-button-primary {
     background-color: #2ec27e;
-    color: #0b2418;
+    color: #ffffff;
 }
 
 .sbr-tone-green .sbr-button-primary:hover {
@@ -207,4 +215,24 @@
 .sbr-switch-button {
     padding: 0;
     background-color: transparent;
+}
+
+/* Break Dimming Overlay */
+
+.sbr-dim-overlay {
+    background-color: rgba(10, 14, 18, 0.45);
+}
+
+/* Fullscreen Floating Notice */
+
+.sbr-floating-notice {
+    background-color: #36363a;
+    border: 1px solid #424247;
+    border-radius: 16px;
+    box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.36);
+    color: #ffffff;
+}
+
+.sbr-floating-body {
+    padding: 10px 12px 12px 12px;
 }
