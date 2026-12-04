@@ -369,7 +369,8 @@ export class DynamicIsland {
         const maxX = monitor.x + monitor.width - targetW - 8;
         const targetX = Math.round(Math.max(minX, Math.min(maxX, pillX)));
 
-        const targetY = Math.round(monitor.y + 4);
+        const panelHeight = Main.layoutManager.panelBox?.height || Main.panel.height || 0;
+        const targetY = Math.round(monitor.y + panelHeight + 6);
 
         return {
             pillX: Math.round(pillX),
@@ -453,7 +454,7 @@ export class DynamicIsland {
         this._headerContent.opacity = 0;
 
         this._bodyContent.opacity = 0;
-        this._bodyContent.translation_y = -6;
+        this._bodyContent.translation_y = -8;
 
         this._indicator.setExpanded(true);
         this._isOpen = true;
@@ -462,29 +463,36 @@ export class DynamicIsland {
             x: targetX,
             y: targetY,
             width: targetW,
+            duration: 420,
+            mode: Clutter.AnimationMode.EASE_OUT_QUINT,
+        });
+
+        this._container.ease({
             height: targetH,
-            duration: 340,
-            mode: Clutter.AnimationMode.EASE_OUT_EXPO,
+            delay: 45,
+            duration: 410,
+            mode: Clutter.AnimationMode.EASE_OUT_QUINT,
         });
 
         this._headerBar.ease({
             height: HEADER_HEIGHT,
-            duration: 280,
-            mode: Clutter.AnimationMode.EASE_OUT_EXPO,
+            delay: 45,
+            duration: 320,
+            mode: Clutter.AnimationMode.EASE_OUT_QUINT,
         });
 
         this._headerContent.ease({
             opacity: 255,
-            delay: 80,
-            duration: 185,
+            delay: 130,
+            duration: 220,
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         });
 
         this._bodyContent.ease({
             opacity: 255,
             translation_y: 0,
-            delay: 105,
-            duration: 195,
+            delay: 165,
+            duration: 230,
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         });
     }
@@ -507,20 +515,27 @@ export class DynamicIsland {
 
         this._headerContent.ease({
             opacity: 0,
-            duration: 75,
+            duration: 95,
             mode: Clutter.AnimationMode.EASE_IN_QUAD,
         });
 
         this._bodyContent.ease({
             opacity: 0,
-            translation_y: -4,
-            duration: 85,
+            translation_y: -6,
+            duration: 105,
             mode: Clutter.AnimationMode.EASE_IN_QUAD,
+        });
+
+        this._container.ease({
+            height: pillH,
+            duration: 300,
+            mode: Clutter.AnimationMode.EASE_IN_OUT_CUBIC,
         });
 
         this._headerBar.ease({
             height: pillH,
-            duration: 260,
+            delay: 35,
+            duration: 265,
             mode: Clutter.AnimationMode.EASE_IN_OUT_CUBIC,
         });
 
@@ -528,9 +543,9 @@ export class DynamicIsland {
             x: pillX,
             y: pillY,
             width: pillW,
-            height: pillH,
-            duration: 270,
-            mode: Clutter.AnimationMode.EASE_IN_OUT_CUBIC,
+            delay: 70,
+            duration: 310,
+            mode: Clutter.AnimationMode.EASE_IN_OUT_QUINT,
             onComplete: () => {
                 if (this._isOpen)
                     return;
@@ -546,11 +561,6 @@ export class DynamicIsland {
     reposition() {
         if (!this._isOpen)
             return;
-
-        if (this._monitorsChangedId) {
-            Main.layoutManager.disconnect(this._monitorsChangedId);
-            this._monitorsChangedId = 0;
-        }
 
         if (this._repositionIdleId) {
             GLib.Source.remove(this._repositionIdleId);
