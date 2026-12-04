@@ -48,15 +48,10 @@
 
 /* Dynamic Island Overlay */
 
-.sbr-backdrop {
-    background-color: transparent;
-}
-
 .sbr-island {
     background-color: #36363a;
     border: 1px solid #424247;
     border-radius: 16px;
-    box-shadow: 0 2px 6px 0 rgba(0, 0, 0, 0.24);
     color: #ffffff;
 }
 

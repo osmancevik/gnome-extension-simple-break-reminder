@@ -1,5 +1,6 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -17,6 +18,18 @@ const BREAK_MIN = 5;
 const BREAK_MAX = 20;
 const BREAK_STEP = 1;
 
+// Report zero minimum size so fixed-width children never expand the shrinking pill.
+const ClipBox = GObject.registerClass(
+class ClipBox extends St.Widget {
+    vfunc_get_preferred_width(_forHeight) {
+        return [0, 0];
+    }
+
+    vfunc_get_preferred_height(_forWidth) {
+        return [0, 0];
+    }
+});
+
 export class DynamicIsland {
     constructor(settings, timer, indicator) {
         this._settings = settings;
@@ -29,8 +42,7 @@ export class DynamicIsland {
         this._repositionIdleId = 0;
         this._lastActionsKey = '';
 
-        this._backdrop = new St.Widget({
-            style_class: 'sbr-backdrop',
+        this._backdrop = new Clutter.Actor({
             reactive: true,
             visible: false,
         });
@@ -52,7 +64,7 @@ export class DynamicIsland {
             layout_manager: new Clutter.BinLayout(),
         });
 
-        this._headerClip = new St.Widget({
+        this._headerClip = new ClipBox({
             clip_to_allocation: true,
             x_expand: true,
             y_expand: true,
@@ -81,7 +93,7 @@ export class DynamicIsland {
         this._headerBar.add_child(this._headerClip);
         this._container.add_child(this._headerBar);
 
-        this._bodyClip = new St.Widget({
+        this._bodyClip = new ClipBox({
             clip_to_allocation: true,
             x_expand: true,
             y_expand: true,
@@ -431,6 +443,8 @@ export class DynamicIsland {
 
         this._configureDismissal(dismissOnOutsideClick);
 
+        this._bodyClip.show();
+
         // Show container before measuring so St resolves theme styles cleanly.
         this._container.opacity = 0;
         this._container.show();
@@ -446,11 +460,13 @@ export class DynamicIsland {
             targetH,
         } = this._getAnchorGeometry();
 
+        const collapsedHeaderH = Math.max(1, pillH - 2);
+
         this._container.set_position(pillX, pillY);
         this._container.set_size(pillW, pillH);
         this._container.opacity = 255;
 
-        this._headerBar.height = pillH;
+        this._headerBar.height = collapsedHeaderH;
         this._headerContent.opacity = 0;
 
         this._bodyContent.opacity = 0;
@@ -519,11 +535,17 @@ export class DynamicIsland {
             mode: Clutter.AnimationMode.EASE_IN_QUAD,
         });
 
+        const collapsedHeaderH = Math.max(1, pillH - 2);
+
         this._bodyContent.ease({
             opacity: 0,
             translation_y: -6,
             duration: 105,
             mode: Clutter.AnimationMode.EASE_IN_QUAD,
+            onComplete: () => {
+                if (!this._isOpen)
+                    this._bodyClip.hide();
+            },
         });
 
         this._container.ease({
@@ -533,7 +555,7 @@ export class DynamicIsland {
         });
 
         this._headerBar.ease({
-            height: pillH,
+            height: collapsedHeaderH,
             delay: 35,
             duration: 265,
             mode: Clutter.AnimationMode.EASE_IN_OUT_CUBIC,
