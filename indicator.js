@@ -5,26 +5,9 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 
-import {State, IndicatorTone} from './state.js';
+import {State, IndicatorTone, TONE_CLASSES, formatDuration} from './state.js';
 
-const TONE_CLASSES = [
-    `sbr-tone-${IndicatorTone.BLUE}`,
-    `sbr-tone-${IndicatorTone.RED}`,
-    `sbr-tone-${IndicatorTone.GREEN}`,
-    `sbr-tone-${IndicatorTone.IDLE}`,
-];
-
-function formatDuration(seconds) {
-    const clamped = Math.max(0, Math.floor(seconds));
-    const mins = Math.floor(clamped / 60);
-    const secs = clamped % 60;
-    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
-
-/**
- * Connect a primary click/tap handler compatible with GNOME 45-51.
- * Uses Clutter.ClickGesture on GNOME 49+ and falls back to button-press-event.
- */
+// Use ClickGesture on GNOME 49+ with button-press fallback for GNOME 45-48.
 export function connectClick(actor, callback) {
     if (typeof Clutter.ClickGesture === 'function') {
         const gesture = new Clutter.ClickGesture();

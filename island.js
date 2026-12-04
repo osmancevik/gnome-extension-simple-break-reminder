@@ -5,7 +5,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {State, IndicatorTone} from './state.js';
+import {State, IndicatorTone, TONE_CLASSES, formatDuration} from './state.js';
 import {connectClick} from './indicator.js';
 
 const ISLAND_WIDTH = 312;
@@ -16,20 +16,6 @@ const WORK_STEP = 5;
 const BREAK_MIN = 5;
 const BREAK_MAX = 20;
 const BREAK_STEP = 1;
-
-const TONE_CLASSES = [
-    `sbr-tone-${IndicatorTone.BLUE}`,
-    `sbr-tone-${IndicatorTone.RED}`,
-    `sbr-tone-${IndicatorTone.GREEN}`,
-    `sbr-tone-${IndicatorTone.IDLE}`,
-];
-
-function formatDuration(seconds) {
-    const clamped = Math.max(0, Math.floor(seconds));
-    const mins = Math.floor(clamped / 60);
-    const secs = clamped % 60;
-    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
 
 export class DynamicIsland {
     constructor(settings, timer, indicator) {

@@ -3,18 +3,11 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {State, IndicatorTone} from './state.js';
+import {State, IndicatorTone, TONE_CLASSES} from './state.js';
 
 const NOTICE_WIDTH = 280;
 const NOTICE_HEADER_HEIGHT = 30;
 const NOTICE_MARGIN = 16;
-
-const TONE_CLASSES = [
-    `sbr-tone-${IndicatorTone.BLUE}`,
-    `sbr-tone-${IndicatorTone.RED}`,
-    `sbr-tone-${IndicatorTone.GREEN}`,
-    `sbr-tone-${IndicatorTone.IDLE}`,
-];
 
 export function getFullscreenMonitor() {
     const focusWindow = global.display.get_focus_window();

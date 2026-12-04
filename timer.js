@@ -99,12 +99,7 @@ export const BreakTimer = GObject.registerClass({
         return this.isBreakTestMode ? TEST_DURATION_SECONDS : EXTEND_BREAK_SECONDS;
     }
 
-    _onWorkDurationChanged() {
-        // Keep active postpone countdowns fixed.
-        if (this._state !== State.WORK || this._postponeCount > 0)
-            return;
-
-        const newTotal = this._getWorkSeconds();
+    _applyDurationChange(newTotal) {
         const delta = newTotal - this._totalSeconds;
         this._totalSeconds = newTotal;
         this._remainingSeconds = newTotal === TEST_DURATION_SECONDS
@@ -113,18 +108,20 @@ export const BreakTimer = GObject.registerClass({
         this.emit('tick');
     }
 
+    _onWorkDurationChanged() {
+        // Keep active postpone countdowns fixed.
+        if (this._state !== State.WORK || this._postponeCount > 0)
+            return;
+
+        this._applyDurationChange(this._getWorkSeconds());
+    }
+
     _onBreakDurationChanged() {
         // Keep active extended breaks fixed.
         if (this._state !== State.BREAK || this._isBreakExtended)
             return;
 
-        const newTotal = this._getBreakSeconds();
-        const delta = newTotal - this._totalSeconds;
-        this._totalSeconds = newTotal;
-        this._remainingSeconds = newTotal === TEST_DURATION_SECONDS
-            ? TEST_DURATION_SECONDS
-            : Math.max(1, Math.min(newTotal, this._remainingSeconds + delta));
-        this.emit('tick');
+        this._applyDurationChange(this._getBreakSeconds());
     }
 
     _setState(newState) {
