@@ -3,6 +3,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {BreakTimer} from './timer.js';
 import {SystemLifecycle} from './lifecycle.js';
+import {BreakIndicator, getLeftPanelIndex} from './indicator.js';
+import {DynamicIsland} from './island.js';
 
 export default class SimpleBreakReminderExtension extends Extension {
     enable() {
@@ -20,6 +22,11 @@ export default class SimpleBreakReminderExtension extends Extension {
             this._timer.start();
 
         this._lifecycle.start();
+
+        this._indicator = new BreakIndicator(this._timer, () => this._island?.toggle());
+        Main.panel.addToStatusArea(this.uuid, this._indicator, getLeftPanelIndex(), 'left');
+
+        this._island = new DynamicIsland(this._settings, this._timer, this._indicator);
     }
 
     disable() {
@@ -32,6 +39,12 @@ export default class SimpleBreakReminderExtension extends Extension {
         } else {
             this._lockSnapshot = null;
         }
+
+        this._island?.destroy();
+        this._island = null;
+
+        this._indicator?.destroy();
+        this._indicator = null;
 
         this._lifecycle?.destroy();
         this._lifecycle = null;
