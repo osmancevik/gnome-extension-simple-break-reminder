@@ -26,6 +26,7 @@ export const BreakTimer = GObject.registerClass({
         this._totalSeconds = 0;
         this._postponeCount = 0;
         this._isBreakExtended = false;
+        this._pausedSnapshot = null;
         this._timerId = 0;
 
         this._settingsHandlerIds = [
@@ -110,6 +111,7 @@ export const BreakTimer = GObject.registerClass({
 
     _beginFreshWork() {
         this._stopCountdown();
+        this._pausedSnapshot = null;
         this._postponeCount = 0;
         this._isBreakExtended = false;
         this._totalSeconds = this._getWorkSeconds();
@@ -164,6 +166,7 @@ export const BreakTimer = GObject.registerClass({
             return false;
 
         this._stopCountdown();
+        this._pausedSnapshot = null;
         this._postponeCount = 0;
         this._isBreakExtended = false;
         this._totalSeconds = this._getBreakSeconds();
@@ -240,17 +243,28 @@ export const BreakTimer = GObject.registerClass({
             if (this._state === State.IDLE)
                 return;
 
+            this._pausedSnapshot = {
+                state: this._state,
+                remainingSeconds: this._remainingSeconds,
+                totalSeconds: this._totalSeconds,
+                postponeCount: this._postponeCount,
+                isBreakExtended: this._isBreakExtended,
+            };
             this._stopCountdown();
-            this._postponeCount = 0;
-            this._isBreakExtended = false;
-            this._totalSeconds = 0;
-            this._remainingSeconds = 0;
             this._setState(State.IDLE);
             this.emit('tick');
             return;
         }
 
-        if (this._state === State.IDLE)
+        if (this._state !== State.IDLE)
+            return;
+
+        const paused = this._pausedSnapshot;
+        this._pausedSnapshot = null;
+
+        if (paused && paused.state !== State.IDLE)
+            this.restoreSnapshot(paused);
+        else
             this._beginFreshWork();
     }
 
@@ -261,6 +275,7 @@ export const BreakTimer = GObject.registerClass({
             totalSeconds: this._totalSeconds,
             postponeCount: this._postponeCount,
             isBreakExtended: this._isBreakExtended,
+            pausedSnapshot: this._pausedSnapshot ? {...this._pausedSnapshot} : null,
         };
     }
 
@@ -271,6 +286,9 @@ export const BreakTimer = GObject.registerClass({
         this._totalSeconds = snapshot.totalSeconds;
         this._postponeCount = snapshot.postponeCount;
         this._isBreakExtended = snapshot.isBreakExtended;
+        this._pausedSnapshot = this._state === State.IDLE && snapshot.pausedSnapshot
+            ? {...snapshot.pausedSnapshot}
+            : null;
 
         this.emit('state-changed', this._state);
         this.emit('tick');
@@ -291,6 +309,7 @@ export const BreakTimer = GObject.registerClass({
 
     destroy() {
         this._stopCountdown();
+        this._pausedSnapshot = null;
 
         if (this._settings) {
             for (const id of this._settingsHandlerIds)

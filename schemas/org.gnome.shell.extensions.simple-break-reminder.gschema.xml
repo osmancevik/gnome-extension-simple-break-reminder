@@ -23,17 +23,6 @@
       <description>Play a minimalist chime when a work or break timer finishes.</description>
     </key>
 
-    <key name="panel-position" type="s">
-      <choices>
-        <choice value="left"/>
-        <choice value="center"/>
-        <choice value="right"/>
-      </choices>
-      <default>'left'</default>
-      <summary>Panel indicator position</summary>
-      <description>Top panel section where the indicator is placed.</description>
-    </key>
-
     <key name="last-active-timestamp" type="x">
       <default>0</default>
       <summary>Last active timestamp</summary>
