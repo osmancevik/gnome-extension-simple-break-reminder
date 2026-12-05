@@ -5,8 +5,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {State, IndicatorTone, TONE_CLASSES} from './state.js';
 
-const NOTICE_WIDTH = 280;
-const NOTICE_HEADER_HEIGHT = 30;
+const NOTICE_WIDTH = 296;
+const NOTICE_HEADER_HEIGHT = 34;
 const NOTICE_MARGIN = 16;
 
 export function getFullscreenMonitor() {
@@ -122,10 +122,14 @@ class FloatingNotice {
 
     _addButton(label, variantClass, onClick) {
         const button = new St.Button({
-            label,
             style_class: `sbr-button ${variantClass}`,
             x_expand: true,
             can_focus: false,
+            child: new St.Label({
+                text: label,
+                x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.CENTER,
+            }),
         });
         button.connect('clicked', onClick);
         this._actionsRow.add_child(button);

@@ -9,8 +9,8 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {State, IndicatorTone, TONE_CLASSES, formatDuration} from './state.js';
 import {connectClick} from './indicator.js';
 
-const ISLAND_WIDTH = 312;
-const HEADER_HEIGHT = 30;
+const ISLAND_WIDTH = 320;
+const HEADER_HEIGHT = 34;
 const WORK_MIN = 30;
 const WORK_MAX = 90;
 const WORK_STEP = 5;
@@ -213,16 +213,24 @@ export class DynamicIsland {
         });
 
         const minusBtn = new St.Button({
-            label: '−',
             style_class: 'sbr-stepper-button',
+            child: new St.Label({
+                text: '−',
+                x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.CENTER,
+            }),
         });
         const valueLabel = new St.Label({
             style_class: 'sbr-stepper-value',
             y_align: Clutter.ActorAlign.CENTER,
         });
         const plusBtn = new St.Button({
-            label: '+',
             style_class: 'sbr-stepper-button',
+            child: new St.Label({
+                text: '+',
+                x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.CENTER,
+            }),
         });
 
         let currentValue = 0;
@@ -341,9 +349,13 @@ export class DynamicIsland {
 
     _addActionButton(label, variantClass, onClick) {
         const button = new St.Button({
-            label,
             style_class: `sbr-button ${variantClass}`,
             x_expand: true,
+            child: new St.Label({
+                text: label,
+                x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.CENTER,
+            }),
         });
         button.connect('clicked', onClick);
         this._actionsRow.add_child(button);

@@ -15,13 +15,13 @@
 
 .sbr-pill.sbr-pill-break {
     width: auto;
-    height: 20px;
-    padding: 0 10px;
+    height: 22px;
+    padding: 0 11px;
 }
 
 .sbr-pill-label {
-    font-size: 11px;
-    font-weight: 700;
+    font-size: 0.85em;
+    font-weight: 800;
     color: #ffffff;
     font-feature-settings: "tnum";
 }
@@ -51,12 +51,12 @@
 .sbr-island {
     background-color: #36363a;
     border: 1px solid #424247;
-    border-radius: 16px;
+    border-radius: 18px;
     color: #ffffff;
 }
 
 .sbr-header-bar {
-    border-radius: 15px;
+    border-radius: 17px;
     transition-duration: 240ms;
 }
 
@@ -77,7 +77,7 @@
 }
 
 .sbr-header-content {
-    padding: 0 14px;
+    padding: 0 15px;
     spacing: 8px;
 }
 
@@ -87,14 +87,14 @@
 }
 
 .sbr-status-label {
-    font-size: 13px;
-    font-weight: 700;
+    font-size: 1em;
+    font-weight: 800;
     color: #ffffff;
 }
 
 .sbr-header-timer {
-    font-size: 13px;
-    font-weight: 700;
+    font-size: 1em;
+    font-weight: 800;
     color: #ffffff;
     font-feature-settings: "tnum";
 }
@@ -108,8 +108,8 @@
 
 .sbr-button {
     border-radius: 12px;
-    padding: 7px 12px;
-    font-size: 12px;
+    padding: 8px 14px;
+    font-size: 0.95em;
     font-weight: 700;
     transition-duration: 150ms;
 }
@@ -175,9 +175,9 @@
 }
 
 .sbr-pref-label {
-    font-size: 12px;
-    font-weight: 600;
-    color: rgba(255, 255, 255, 0.78);
+    font-size: 0.95em;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.88);
 }
 
 .sbr-stepper {
@@ -185,13 +185,13 @@
 }
 
 .sbr-stepper-button {
-    width: 24px;
-    height: 24px;
-    border-radius: 8px;
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
     background-color: rgba(255, 255, 255, 0.09);
     color: #ffffff;
-    font-size: 13px;
-    font-weight: 700;
+    font-size: 1em;
+    font-weight: 800;
 }
 
 .sbr-stepper-button:hover {
@@ -199,10 +199,10 @@
 }
 
 .sbr-stepper-value {
-    min-width: 48px;
+    min-width: 58px;
     text-align: center;
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 0.95em;
+    font-weight: 700;
     color: #ffffff;
     font-feature-settings: "tnum";
 }
@@ -223,7 +223,7 @@
 .sbr-floating-notice {
     background-color: #36363a;
     border: 1px solid #424247;
-    border-radius: 16px;
+    border-radius: 18px;
     box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.36);
     color: #ffffff;
 }
