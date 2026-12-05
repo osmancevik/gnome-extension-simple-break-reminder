@@ -60,6 +60,7 @@ export class DynamicIsland {
         this._headerBar = new St.Widget({
             style_class: 'sbr-header-bar',
             x_expand: true,
+            y_expand: false,
             height: HEADER_HEIGHT,
             layout_manager: new Clutter.BinLayout(),
         });
