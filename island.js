@@ -11,6 +11,9 @@ import {connectClick} from './indicator.js';
 
 const ISLAND_WIDTH = 320;
 const HEADER_HEIGHT = 34;
+const ACTIONS_BUTTON_SPACING = 8;
+const ACTIONS_BUTTON_FALLBACK_HPAD = 28;
+const ACTIONS_BUTTON_FALLBACK_VPAD = 16;
 const WORK_MIN = 30;
 const WORK_MAX = 90;
 const WORK_STEP = 5;
@@ -43,6 +46,8 @@ export class DynamicIsland {
         this._stageEventId = 0;
         this._repositionIdleId = 0;
         this._lastActionsKey = '';
+        this._actionButtons = [];
+        this._exitingActionButtons = new Set();
 
         this._backdrop = new Clutter.Actor({
             reactive: true,
@@ -143,11 +148,12 @@ export class DynamicIsland {
     }
 
     _buildBody() {
-        this._actionsRow = new St.BoxLayout({
-            style_class: 'sbr-actions-row',
+        this._actionsContainer = new St.Widget({
+            style_class: 'sbr-actions-container',
             x_expand: true,
+            layout_manager: new Clutter.FixedLayout(),
         });
-        this._bodyContent.add_child(this._actionsRow);
+        this._bodyContent.add_child(this._actionsContainer);
     }
 
     _buildPreferences() {
@@ -324,6 +330,372 @@ export class DynamicIsland {
         this._syncActions();
     }
 
+    _getActionSpecs() {
+        const {state, canPostpone} = this._timer;
+        if (state === State.WORK) {
+            if (this._confirmingReset) {
+                return [
+                    {
+                        label: 'Confirm Reset',
+                        variantClass: 'sbr-button-danger',
+                        onClick: () => {
+                            this._clearResetConfirmation();
+                            this._timer.resetWorkTimer();
+                            this._syncActions();
+                        },
+                    },
+                    {
+                        label: 'Cancel',
+                        variantClass: 'sbr-button-secondary',
+                        onClick: () => {
+                            this._clearResetConfirmation();
+                            this._syncActions();
+                        },
+                    },
+                ];
+            }
+
+            return [
+                {
+                    label: 'Reset',
+                    variantClass: 'sbr-button-secondary',
+                    onClick: () => this._startResetConfirmation(),
+                },
+                {
+                    label: 'Pause',
+                    variantClass: 'sbr-button-secondary',
+                    onClick: () => this._timer.setIdle(true),
+                },
+            ];
+        }
+
+        if (state === State.BREAK) {
+            return [
+                {
+                    label: 'End Break Early',
+                    variantClass: 'sbr-button-secondary',
+                    onClick: () => this._timer.endBreakEarly(),
+                },
+                {
+                    label: 'Pause',
+                    variantClass: 'sbr-button-secondary',
+                    onClick: () => this._timer.setIdle(true),
+                },
+            ];
+        }
+
+        if (state === State.IDLE) {
+            return [
+                {
+                    label: 'Resume',
+                    variantClass: 'sbr-button-primary',
+                    onClick: () => this._timer.setIdle(false),
+                },
+            ];
+        }
+
+        if (state === State.WAITING_BREAK) {
+            return [
+                {
+                    label: 'Start Break',
+                    variantClass: 'sbr-button-primary',
+                    onClick: () => {
+                        this._timer.startBreak();
+                        this.close();
+                    },
+                },
+                canPostpone
+                    ? {
+                        label: 'Postpone (+5m)',
+                        variantClass: 'sbr-button-secondary',
+                        onClick: () => {
+                            this._timer.postponeBreak();
+                            this.close();
+                        },
+                    }
+                    : {
+                        label: 'Skip Break',
+                        variantClass: 'sbr-button-secondary',
+                        onClick: () => {
+                            this._timer.skipBreak();
+                            this.close();
+                        },
+                    },
+            ];
+        }
+
+        if (state === State.WAITING_WORK) {
+            return [
+                {
+                    label: 'Resume Work',
+                    variantClass: 'sbr-button-primary',
+                    onClick: () => {
+                        this._timer.resumeWork();
+                        this.close();
+                    },
+                },
+                {
+                    label: 'Extend (+10m)',
+                    variantClass: 'sbr-button-secondary',
+                    onClick: () => {
+                        this._timer.extendBreak();
+                        this.close();
+                    },
+                },
+            ];
+        }
+
+        return [];
+    }
+
+    _createActionLabel(text) {
+        return new St.Label({
+            text,
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+            x_expand: true,
+            y_expand: true,
+        });
+    }
+
+    _createActionButtonEntry(spec) {
+        const labelStack = new St.Widget({
+            x_expand: true,
+            y_expand: true,
+            layout_manager: new Clutter.BinLayout(),
+        });
+        const label = this._createActionLabel(spec.label);
+        labelStack.add_child(label);
+
+        const button = new St.Button({
+            style_class: `sbr-button ${spec.variantClass}`,
+            child: labelStack,
+        });
+        button.set_pivot_point(0.5, 0.5);
+
+        const entry = {
+            button,
+            labelStack,
+            label,
+            labelText: spec.label,
+            variantClass: spec.variantClass,
+            onClick: spec.onClick,
+            exitingLabels: new Set(),
+        };
+        button.connect('clicked', () => entry.onClick?.());
+        this._actionsContainer.add_child(button);
+        return entry;
+    }
+
+    _destroyActionButtonEntry(entry) {
+        entry.onClick = null;
+        for (const label of entry.exitingLabels) {
+            label.remove_all_transitions();
+            label.destroy();
+        }
+        entry.exitingLabels.clear();
+        entry.label?.remove_all_transitions();
+        entry.button.remove_all_transitions();
+        entry.button.destroy();
+    }
+
+    _setActionButtonLabel(entry, text, animate) {
+        if (entry.labelText === text)
+            return;
+
+        const newLabel = this._createActionLabel(text);
+        const oldLabel = entry.label;
+        entry.label = newLabel;
+        entry.labelText = text;
+        entry.labelStack.add_child(newLabel);
+
+        if (!animate) {
+            for (const label of entry.exitingLabels) {
+                label.remove_all_transitions();
+                label.destroy();
+            }
+            entry.exitingLabels.clear();
+            if (oldLabel) {
+                oldLabel.remove_all_transitions();
+                oldLabel.destroy();
+            }
+            newLabel.opacity = 255;
+            return;
+        }
+
+        if (oldLabel) {
+            oldLabel.remove_all_transitions();
+            if (oldLabel.opacity === 0) {
+                oldLabel.destroy();
+            } else {
+                entry.exitingLabels.add(oldLabel);
+                oldLabel.ease({
+                    opacity: 0,
+                    duration: 100,
+                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                    onComplete: () => {
+                        entry.exitingLabels.delete(oldLabel);
+                        oldLabel.destroy();
+                    },
+                });
+            }
+        }
+
+        newLabel.opacity = 0;
+        newLabel.ease({
+            opacity: 255,
+            delay: 55,
+            duration: 185,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
+    }
+
+    _setActionButtonVariant(entry, variantClass) {
+        if (entry.variantClass === variantClass)
+            return;
+
+        entry.button.remove_style_class_name(entry.variantClass);
+        entry.button.add_style_class_name(variantClass);
+        entry.variantClass = variantClass;
+    }
+
+    _measureActionsLayout(entries) {
+        if (this._container.visible)
+            this._bodyContent.ensure_style();
+
+        const bodyHPad = this._bodyContent.peek_theme_node()?.get_horizontal_padding() ?? 32;
+        const rowWidth = Math.max(ISLAND_WIDTH - 2 - bodyHPad, 1);
+
+        const natWidths = [];
+        const heights = [];
+        for (const entry of entries) {
+            if (this._container.visible) {
+                entry.button.ensure_style();
+                entry.label.ensure_style();
+            }
+
+            const themeNode = entry.button.peek_theme_node();
+            const hPad = themeNode ? themeNode.get_horizontal_padding() : ACTIONS_BUTTON_FALLBACK_HPAD;
+            const vPad = themeNode ? themeNode.get_vertical_padding() : ACTIONS_BUTTON_FALLBACK_VPAD;
+            const [, labelNatW] = entry.label.get_preferred_width(-1);
+            const [, labelNatH] = entry.label.get_preferred_height(-1);
+            natWidths.push(Math.ceil(labelNatW + hPad));
+            heights.push(Math.ceil(labelNatH + vPad));
+        }
+
+        const rowHeight = Math.max(...heights, 1);
+        let rects = [];
+        if (entries.length === 1) {
+            rects = [{x: 0, width: rowWidth}];
+        } else if (entries.length === 2) {
+            const avail = Math.max(rowWidth - ACTIONS_BUTTON_SPACING, 2);
+            const extra = avail - (natWidths[0] + natWidths[1]);
+            const w0 = extra >= 0
+                ? Math.round(natWidths[0] + Math.floor(extra / 2))
+                : Math.round(avail * (natWidths[0] / Math.max(natWidths[0] + natWidths[1], 1)));
+            const w1 = avail - w0;
+            rects = [
+                {x: 0, width: w0},
+                {x: w0 + ACTIONS_BUTTON_SPACING, width: w1},
+            ];
+        }
+
+        return {rowWidth, rowHeight, rects};
+    }
+
+    _layoutActionsImmediate() {
+        if (this._actionButtons.length === 0)
+            return;
+
+        const {rowWidth, rowHeight, rects} = this._measureActionsLayout(this._actionButtons);
+        this._actionsContainer.set_size(rowWidth, rowHeight);
+        for (let i = 0; i < this._actionButtons.length; i++) {
+            const entry = this._actionButtons[i];
+            entry.button.remove_all_transitions();
+            entry.button.set_position(rects[i].x, 0);
+            entry.button.set_size(rects[i].width, rowHeight);
+            entry.button.opacity = 255;
+            entry.button.scale_x = 1;
+            entry.button.scale_y = 1;
+            entry.button.translation_x = 0;
+        }
+    }
+
+    _finishActionTransitions() {
+        for (const entry of this._exitingActionButtons)
+            this._destroyActionButtonEntry(entry);
+        this._exitingActionButtons.clear();
+
+        for (const entry of this._actionButtons) {
+            for (const label of entry.exitingLabels) {
+                label.remove_all_transitions();
+                label.destroy();
+            }
+            entry.exitingLabels.clear();
+            entry.label.remove_all_transitions();
+            entry.label.opacity = 255;
+        }
+
+        this._layoutActionsImmediate();
+    }
+
+    _retireActionButton(entry) {
+        entry.onClick = null;
+        entry.button.reactive = false;
+        entry.button.remove_all_transitions();
+        if (entry.button.opacity === 0) {
+            this._destroyActionButtonEntry(entry);
+            return;
+        }
+
+        this._exitingActionButtons.add(entry);
+        entry.button.ease({
+            opacity: 0,
+            scale_x: 0.9,
+            scale_y: 0.92,
+            duration: 160,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            onComplete: () => {
+                this._exitingActionButtons.delete(entry);
+                this._destroyActionButtonEntry(entry);
+            },
+        });
+    }
+
+    _morphActionButton(entry, rect, rowHeight) {
+        entry.button.remove_all_transitions();
+        entry.button.ease({
+            x: rect.x,
+            y: 0,
+            width: rect.width,
+            height: rowHeight,
+            opacity: 255,
+            scale_x: 1,
+            scale_y: 1,
+            translation_x: 0,
+            duration: 280,
+            mode: Clutter.AnimationMode.EASE_OUT_QUINT,
+        });
+    }
+
+    _emergeActionButton(entry, rect, rowHeight) {
+        entry.button.set_position(rect.x, 0);
+        entry.button.set_size(rect.width, rowHeight);
+        entry.button.opacity = 0;
+        entry.button.scale_x = 0.92;
+        entry.button.scale_y = 0.94;
+        entry.button.translation_x = 14;
+        entry.button.ease({
+            opacity: 255,
+            scale_x: 1,
+            scale_y: 1,
+            translation_x: 0,
+            delay: 55,
+            duration: 235,
+            mode: Clutter.AnimationMode.EASE_OUT_QUINT,
+        });
+    }
+
     _syncActions() {
         if (this._timer.state !== State.WORK && this._confirmingReset)
             this._clearResetConfirmation();
@@ -333,69 +705,79 @@ export class DynamicIsland {
             return;
         this._lastActionsKey = key;
 
-        this._actionsRow.destroy_all_children();
+        const specs = this._getActionSpecs();
+        const oldButtons = this._actionButtons;
 
-        const {state, canPostpone} = this._timer;
-        if (state === State.WORK) {
-            if (this._confirmingReset) {
-                this._addActionButton('Confirm Reset', 'sbr-button-danger', () => {
-                    this._clearResetConfirmation();
-                    this._timer.resetWorkTimer();
-                    this._syncActions();
-                });
-                this._addActionButton('Cancel', 'sbr-button-secondary', () => {
-                    this._clearResetConfirmation();
-                    this._syncActions();
-                });
-            } else {
-                this._addActionButton('Reset', 'sbr-button-secondary', () => this._startResetConfirmation());
-                this._addActionButton('Pause', 'sbr-button-secondary', () => this._timer.setIdle(true));
-            }
-        } else if (state === State.BREAK) {
-            this._addActionButton('End Break Early', 'sbr-button-secondary', () => this._timer.endBreakEarly());
-            this._addActionButton('Pause', 'sbr-button-secondary', () => this._timer.setIdle(true));
-        } else if (state === State.IDLE) {
-            this._addActionButton('Resume', 'sbr-button-primary', () => this._timer.setIdle(false));
-        } else if (state === State.WAITING_BREAK) {
-            this._addActionButton('Start Break', 'sbr-button-primary', () => {
-                this._timer.startBreak();
-                this.close();
-            });
-            if (canPostpone) {
-                this._addActionButton('Postpone (+5m)', 'sbr-button-secondary', () => {
-                    this._timer.postponeBreak();
-                    this.close();
-                });
-            } else {
-                this._addActionButton('Skip Break', 'sbr-button-secondary', () => {
-                    this._timer.skipBreak();
-                    this.close();
-                });
-            }
-        } else if (state === State.WAITING_WORK) {
-            this._addActionButton('Resume Work', 'sbr-button-primary', () => {
-                this._timer.resumeWork();
-                this.close();
-            });
-            this._addActionButton('Extend (+10m)', 'sbr-button-secondary', () => {
-                this._timer.extendBreak();
-                this.close();
-            });
+        if (!this._isOpen || oldButtons.length === 0) {
+            for (const entry of this._exitingActionButtons)
+                this._destroyActionButtonEntry(entry);
+            this._exitingActionButtons.clear();
+            for (const entry of oldButtons)
+                this._destroyActionButtonEntry(entry);
+
+            this._actionButtons = specs.map(spec => this._createActionButtonEntry(spec));
+            this._layoutActionsImmediate();
+            return;
         }
-    }
 
-    _addActionButton(label, variantClass, onClick) {
-        const button = new St.Button({
-            style_class: `sbr-button ${variantClass}`,
-            x_expand: true,
-            child: new St.Label({
-                text: label,
-                x_align: Clutter.ActorAlign.CENTER,
-                y_align: Clutter.ActorAlign.CENTER,
-            }),
-        });
-        button.connect('clicked', onClick);
-        this._actionsRow.add_child(button);
+        if (oldButtons.length === 2 && specs.length === 2) {
+            for (let i = 0; i < 2; i++) {
+                this._setActionButtonVariant(oldButtons[i], specs[i].variantClass);
+                this._setActionButtonLabel(oldButtons[i], specs[i].label, true);
+                oldButtons[i].onClick = specs[i].onClick;
+            }
+            const {rowWidth, rowHeight, rects} = this._measureActionsLayout(oldButtons);
+            this._actionsContainer.set_size(rowWidth, rowHeight);
+            for (let i = 0; i < 2; i++)
+                this._morphActionButton(oldButtons[i], rects[i], rowHeight);
+            return;
+        }
+
+        if (oldButtons.length === 2 && specs.length === 1) {
+            const [retiringEntry, morphEntry] = oldButtons;
+            this._setActionButtonVariant(morphEntry, specs[0].variantClass);
+            this._setActionButtonLabel(morphEntry, specs[0].label, true);
+            morphEntry.onClick = specs[0].onClick;
+            this._actionButtons = [morphEntry];
+
+            const {rowWidth, rowHeight, rects} = this._measureActionsLayout(this._actionButtons);
+            this._actionsContainer.set_size(rowWidth, rowHeight);
+            this._actionsContainer.set_child_above_sibling(morphEntry.button, null);
+            this._retireActionButton(retiringEntry);
+            this._morphActionButton(morphEntry, rects[0], rowHeight);
+            return;
+        }
+
+        if (oldButtons.length === 1 && specs.length === 2) {
+            const [morphEntry] = oldButtons;
+            const leftEntry = this._createActionButtonEntry(specs[0]);
+            this._setActionButtonVariant(morphEntry, specs[1].variantClass);
+            this._setActionButtonLabel(morphEntry, specs[1].label, true);
+            morphEntry.onClick = specs[1].onClick;
+            this._actionButtons = [leftEntry, morphEntry];
+
+            const {rowWidth, rowHeight, rects} = this._measureActionsLayout(this._actionButtons);
+            this._actionsContainer.set_size(rowWidth, rowHeight);
+            this._actionsContainer.set_child_above_sibling(morphEntry.button, null);
+            this._emergeActionButton(leftEntry, rects[0], rowHeight);
+            this._morphActionButton(morphEntry, rects[1], rowHeight);
+            return;
+        }
+
+        if (oldButtons.length === 1 && specs.length === 1) {
+            this._setActionButtonVariant(oldButtons[0], specs[0].variantClass);
+            this._setActionButtonLabel(oldButtons[0], specs[0].label, true);
+            oldButtons[0].onClick = specs[0].onClick;
+            const {rowWidth, rowHeight, rects} = this._measureActionsLayout(oldButtons);
+            this._actionsContainer.set_size(rowWidth, rowHeight);
+            this._morphActionButton(oldButtons[0], rects[0], rowHeight);
+            return;
+        }
+
+        for (const entry of oldButtons)
+            this._destroyActionButtonEntry(entry);
+        this._actionButtons = specs.map(spec => this._createActionButtonEntry(spec));
+        this._layoutActionsImmediate();
     }
 
     _syncPreferences() {
@@ -478,8 +860,10 @@ export class DynamicIsland {
     open(options = {}) {
         const dismissOnOutsideClick = options.dismissOnOutsideClick ?? true;
 
-        if (!this._isOpen)
+        if (!this._isOpen) {
             this._clearResetConfirmation();
+            this._finishActionTransitions();
+        }
 
         this._syncAll();
         this._syncPreferences();
@@ -501,6 +885,7 @@ export class DynamicIsland {
         // Show container before measuring so St resolves theme styles cleanly.
         this._container.opacity = 0;
         this._container.show();
+        this._layoutActionsImmediate();
 
         const {
             pillX,
@@ -627,6 +1012,7 @@ export class DynamicIsland {
                     return;
 
                 this._indicator?.setExpanded(false);
+                this._finishActionTransitions();
                 this._container.hide();
                 this._container.set_size(-1, -1);
                 this._headerBar.height = HEADER_HEIGHT;
@@ -703,6 +1089,13 @@ export class DynamicIsland {
                 this._settings.disconnect(id);
         }
         this._settingsHandlerIds = [];
+
+        for (const entry of this._exitingActionButtons)
+            this._destroyActionButtonEntry(entry);
+        this._exitingActionButtons.clear();
+        for (const entry of this._actionButtons)
+            this._destroyActionButtonEntry(entry);
+        this._actionButtons = [];
 
         this._container.remove_all_transitions();
         this._headerBar.remove_all_transitions();

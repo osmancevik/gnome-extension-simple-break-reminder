@@ -101,6 +101,10 @@
 
 /* Action Buttons */
 
+.sbr-actions-container {
+    margin-top: 2px;
+}
+
 .sbr-actions-row {
     spacing: 8px;
     margin-top: 2px;
@@ -111,7 +115,7 @@
     padding: 8px 14px;
     font-size: 0.95em;
     font-weight: 700;
-    transition-duration: 150ms;
+    transition-duration: 240ms;
 }
 
 .sbr-button-primary {
