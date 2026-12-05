@@ -6,7 +6,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {State, IndicatorTone, TONE_CLASSES, formatDuration} from './state.js';
+import {State, IndicatorTone, TONE_CLASSES, formatDuration, getWorkStatusLabel} from './state.js';
 import {connectClick} from './indicator.js';
 
 const ISLAND_WIDTH = 320;
@@ -310,9 +310,15 @@ export class DynamicIsland {
         const {state, postponeCount, isBreakExtended} = this._timer;
 
         if (state === State.WORK)
-            this._statusLabel.text = postponeCount > 0 ? `Working · ${postponeCount}/3` : 'Working';
-        else if (state === State.WAITING_BREAK)
-            this._statusLabel.text = postponeCount > 0 ? `Break Ready · ${postponeCount}/3` : 'Time for a Break';
+            this._statusLabel.text = getWorkStatusLabel(postponeCount);
+        else if (state === State.WAITING_BREAK) {
+            if (postponeCount >= 3)
+                this._statusLabel.text = 'Posture Failure';
+            else if (postponeCount === 2)
+                this._statusLabel.text = 'Overtime';
+            else
+                this._statusLabel.text = 'Time for a Break';
+        }
         else if (state === State.BREAK)
             this._statusLabel.text = isBreakExtended ? 'Break · Extended' : 'Break';
         else if (state === State.WAITING_WORK)

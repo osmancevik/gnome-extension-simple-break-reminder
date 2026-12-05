@@ -5,7 +5,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 
-import {State, IndicatorTone, TONE_CLASSES, formatDuration} from './state.js';
+import {State, IndicatorTone, TONE_CLASSES, formatDuration, getWorkStatusLabel} from './state.js';
 
 // Use ClickGesture on GNOME 49+ with button-press fallback for GNOME 45-48.
 export function connectClick(actor, callback) {
@@ -105,20 +105,26 @@ class BreakIndicator extends PanelMenu.Button {
         if (!this._settings?.get_boolean('show-panel-label'))
             return;
 
-        const {state, remainingSeconds} = this._timer;
+        const {state, remainingSeconds, postponeCount} = this._timer;
         const timeText = state === State.IDLE && remainingSeconds <= 0
             ? '--:--'
             : formatDuration(remainingSeconds);
 
         let statusText;
         if (state === State.WORK)
-            statusText = 'Working';
+            statusText = getWorkStatusLabel(postponeCount);
         else if (state === State.BREAK)
             statusText = 'Break';
         else if (state === State.IDLE)
             statusText = 'Paused';
-        else if (state === State.WAITING_BREAK)
-            statusText = 'Break Ready';
+        else if (state === State.WAITING_BREAK) {
+            if (postponeCount >= 3)
+                statusText = 'Posture Failure';
+            else if (postponeCount === 2)
+                statusText = 'Overtime';
+            else
+                statusText = 'Break Ready';
+        }
         else
             statusText = 'Break Done';
 

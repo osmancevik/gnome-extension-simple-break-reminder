@@ -75,8 +75,11 @@ export const BreakTimer = GObject.registerClass({
         if (this._state === State.BREAK || this._state === State.WAITING_WORK)
             return IndicatorTone.GREEN;
 
-        if (this._postponeCount >= 2)
+        if (this._postponeCount >= 3)
             return IndicatorTone.RED;
+
+        if (this._postponeCount === 2)
+            return IndicatorTone.ORANGE;
 
         return IndicatorTone.BLUE;
     }

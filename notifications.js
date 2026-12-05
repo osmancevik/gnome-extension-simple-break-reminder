@@ -104,9 +104,12 @@ class FloatingNotice {
 
         const {state, postponeCount, canPostpone} = this._timer;
         if (state === State.WAITING_BREAK) {
-            this._titleLabel.text = postponeCount > 0
-                ? `Break Ready · ${postponeCount}/3`
-                : 'Time for a Break';
+            if (postponeCount >= 3)
+                this._titleLabel.text = 'Posture Failure';
+            else if (postponeCount === 2)
+                this._titleLabel.text = 'Overtime';
+            else
+                this._titleLabel.text = 'Time for a Break';
 
             this._addButton('Start Break', 'sbr-button-primary', () => this._timer.startBreak());
             if (canPostpone) {
