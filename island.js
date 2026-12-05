@@ -38,6 +38,8 @@ export class DynamicIsland {
 
         this._isOpen = false;
         this._isReminderMode = false;
+        this._confirmingReset = false;
+        this._resetConfirmTimeoutId = 0;
         this._stageEventId = 0;
         this._repositionIdleId = 0;
         this._lastActionsKey = '';
@@ -302,8 +304,31 @@ export class DynamicIsland {
             this._timerLabel.text = formatDuration(remainingSeconds);
     }
 
+    _clearResetConfirmation() {
+        this._confirmingReset = false;
+        if (this._resetConfirmTimeoutId) {
+            GLib.Source.remove(this._resetConfirmTimeoutId);
+            this._resetConfirmTimeoutId = 0;
+        }
+    }
+
+    _startResetConfirmation() {
+        this._clearResetConfirmation();
+        this._confirmingReset = true;
+        this._resetConfirmTimeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 4, () => {
+            this._resetConfirmTimeoutId = 0;
+            this._confirmingReset = false;
+            this._syncActions();
+            return GLib.SOURCE_REMOVE;
+        });
+        this._syncActions();
+    }
+
     _syncActions() {
-        const key = `${this._timer.state}:${this._timer.canPostpone}`;
+        if (this._timer.state !== State.WORK && this._confirmingReset)
+            this._clearResetConfirmation();
+
+        const key = `${this._timer.state}:${this._timer.canPostpone}:${this._confirmingReset}`;
         if (key === this._lastActionsKey)
             return;
         this._lastActionsKey = key;
@@ -312,8 +337,20 @@ export class DynamicIsland {
 
         const {state, canPostpone} = this._timer;
         if (state === State.WORK) {
-            this._addActionButton('Reset', 'sbr-button-secondary', () => this._timer.resetWorkTimer());
-            this._addActionButton('Pause', 'sbr-button-secondary', () => this._timer.setIdle(true));
+            if (this._confirmingReset) {
+                this._addActionButton('Confirm Reset', 'sbr-button-danger', () => {
+                    this._clearResetConfirmation();
+                    this._timer.resetWorkTimer();
+                    this._syncActions();
+                });
+                this._addActionButton('Cancel', 'sbr-button-secondary', () => {
+                    this._clearResetConfirmation();
+                    this._syncActions();
+                });
+            } else {
+                this._addActionButton('Reset', 'sbr-button-secondary', () => this._startResetConfirmation());
+                this._addActionButton('Pause', 'sbr-button-secondary', () => this._timer.setIdle(true));
+            }
         } else if (state === State.BREAK) {
             this._addActionButton('End Break Early', 'sbr-button-secondary', () => this._timer.endBreakEarly());
             this._addActionButton('Pause', 'sbr-button-secondary', () => this._timer.setIdle(true));
@@ -441,6 +478,9 @@ export class DynamicIsland {
     open(options = {}) {
         const dismissOnOutsideClick = options.dismissOnOutsideClick ?? true;
 
+        if (!this._isOpen)
+            this._clearResetConfirmation();
+
         this._syncAll();
         this._syncPreferences();
 
@@ -532,6 +572,7 @@ export class DynamicIsland {
 
         this._isOpen = false;
         this._isReminderMode = false;
+        this._clearResetConfirmation();
         this._disconnectStageEscape();
         this._backdrop.hide();
 
@@ -633,6 +674,7 @@ export class DynamicIsland {
 
     destroy() {
         this._isOpen = false;
+        this._clearResetConfirmation();
         this._disconnectStageEscape();
 
         if (this._monitorsChangedId) {
