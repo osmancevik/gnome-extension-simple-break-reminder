@@ -109,14 +109,17 @@ class FloatingNotice {
                 : 'Time for a Break';
 
             this._addButton('Start Break', 'sbr-button-primary', () => this._timer.startBreak());
-            if (canPostpone)
-                this._addButton('Postpone (+5m)', 'sbr-button-secondary', () => this._timer.postponeBreak());
-            else
+            if (canPostpone) {
+                const label = this._timer.isWorkTestMode ? 'Postpone (+10s)' : 'Postpone (+5m)';
+                this._addButton(label, 'sbr-button-secondary', () => this._timer.postponeBreak());
+            } else {
                 this._addButton('Skip Break', 'sbr-button-secondary', () => this._timer.skipBreak());
+            }
         } else if (state === State.WAITING_WORK) {
             this._titleLabel.text = 'Break Complete';
             this._addButton('Resume Work', 'sbr-button-primary', () => this._timer.resumeWork());
-            this._addButton('Extend (+10m)', 'sbr-button-secondary', () => this._timer.extendBreak());
+            const label = this._timer.isBreakTestMode ? 'Extend (+10s)' : 'Extend (+10m)';
+            this._addButton(label, 'sbr-button-secondary', () => this._timer.extendBreak());
         }
     }
 
@@ -207,6 +210,11 @@ export class NotificationController {
             }),
             this._timer.connect('break-finished', () => {
                 this._onReminder('break-end.oga', 'Break complete');
+            }),
+            this._timer.connect('tick', () => {
+                const {state, remainingSeconds} = this._timer;
+                if ((state === State.WORK || state === State.BREAK) && remainingSeconds === 1)
+                    this._playSound('silence.oga', 'Audio warmup');
             }),
             this._timer.connect('state-changed', (_timer, state) => {
                 if (state !== State.WAITING_BREAK && state !== State.WAITING_WORK)
