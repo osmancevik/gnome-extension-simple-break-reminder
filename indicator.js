@@ -45,9 +45,10 @@ export function getLeftPanelIndex() {
 
 export const BreakIndicator = GObject.registerClass(
 class BreakIndicator extends PanelMenu.Button {
-    _init(timer, onToggle) {
+    _init(settings, timer, onToggle) {
         super._init(0.0, 'Simple Break Reminder', true);
 
+        this._settings = settings;
         this._timer = timer;
         this._onToggle = onToggle;
 
@@ -59,17 +60,18 @@ class BreakIndicator extends PanelMenu.Button {
             x_align: Clutter.ActorAlign.CENTER,
         });
 
-        this._breakLabel = new St.Label({
+        this._pillLabel = new St.Label({
             style_class: 'sbr-pill-label',
             y_align: Clutter.ActorAlign.CENTER,
             visible: false,
         });
-        this._pill.add_child(this._breakLabel);
+        this._pill.add_child(this._pillLabel);
         this.add_child(this._pill);
 
         this._disconnectClick = connectClick(this, () => this._onToggle?.());
         this._stateChangedId = this._timer.connect('state-changed', () => this._updateState());
-        this._tickId = this._timer.connect('tick', () => this._updateBreakLabel());
+        this._tickId = this._timer.connect('tick', () => this._updateLabel());
+        this._showLabelChangedId = this._settings.connect('changed::show-panel-label', () => this._updateState());
 
         this._updateState();
     }
@@ -88,22 +90,39 @@ class BreakIndicator extends PanelMenu.Button {
 
         this._pill.add_style_class_name(`sbr-tone-${this._timer.indicatorTone}`);
 
-        const inBreak = this._timer.state === State.BREAK;
-        if (inBreak) {
-            this._pill.add_style_class_name('sbr-pill-break');
-            this._breakLabel.show();
-            this._updateBreakLabel();
+        const showLabel = this._settings.get_boolean('show-panel-label');
+        if (showLabel) {
+            this._pill.add_style_class_name('sbr-pill-expanded');
+            this._pillLabel.show();
+            this._updateLabel();
         } else {
-            this._pill.remove_style_class_name('sbr-pill-break');
-            this._breakLabel.hide();
+            this._pill.remove_style_class_name('sbr-pill-expanded');
+            this._pillLabel.hide();
         }
     }
 
-    _updateBreakLabel() {
-        if (this._timer.state !== State.BREAK)
+    _updateLabel() {
+        if (!this._settings?.get_boolean('show-panel-label'))
             return;
 
-        this._breakLabel.text = `Break  ${formatDuration(this._timer.remainingSeconds)}`;
+        const {state, remainingSeconds} = this._timer;
+        const timeText = state === State.IDLE && remainingSeconds <= 0
+            ? '--:--'
+            : formatDuration(remainingSeconds);
+
+        let statusText;
+        if (state === State.WORK)
+            statusText = 'Working';
+        else if (state === State.BREAK)
+            statusText = 'Break';
+        else if (state === State.IDLE)
+            statusText = 'Paused';
+        else if (state === State.WAITING_BREAK)
+            statusText = 'Break Ready';
+        else
+            statusText = 'Break Done';
+
+        this._pillLabel.text = `${statusText}  ${timeText}`;
     }
 
     destroy() {
@@ -122,8 +141,14 @@ class BreakIndicator extends PanelMenu.Button {
             this._tickId = 0;
         }
 
+        if (this._showLabelChangedId && this._settings) {
+            this._settings.disconnect(this._showLabelChangedId);
+            this._showLabelChangedId = 0;
+        }
+
         this._onToggle = null;
         this._timer = null;
+        this._settings = null;
 
         super.destroy();
     }

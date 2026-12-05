@@ -25,7 +25,7 @@ export default class SimpleBreakReminderExtension extends Extension {
 
         this._lifecycle.start();
 
-        this._indicator = new BreakIndicator(this._timer, () => {
+        this._indicator = new BreakIndicator(this._settings, this._timer, () => {
             this._notifications?.hideFloatingNotice();
             this._island?.toggle();
         });

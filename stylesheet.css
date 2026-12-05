@@ -13,7 +13,7 @@
     transition-duration: 240ms;
 }
 
-.sbr-pill.sbr-pill-break {
+.sbr-pill.sbr-pill-expanded {
     width: auto;
     height: 22px;
     padding: 0 11px;

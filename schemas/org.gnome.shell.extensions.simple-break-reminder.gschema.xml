@@ -23,6 +23,12 @@
       <description>Play a minimalist chime when a work or break timer finishes.</description>
     </key>
 
+    <key name="show-panel-label" type="b">
+      <default>false</default>
+      <summary>Show status and timer on panel pill</summary>
+      <description>Display the current status and countdown timer inside the top panel pill.</description>
+    </key>
+
     <key name="last-active-timestamp" type="x">
       <default>0</default>
       <summary>Last active timestamp</summary>

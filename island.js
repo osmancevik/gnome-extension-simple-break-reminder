@@ -132,6 +132,7 @@ export class DynamicIsland {
             this._settings.connect('changed::work-duration', () => this._syncPreferences()),
             this._settings.connect('changed::break-duration', () => this._syncPreferences()),
             this._settings.connect('changed::sound-enabled', () => this._syncPreferences()),
+            this._settings.connect('changed::show-panel-label', () => this._syncPreferences()),
         ];
 
         this._monitorsChangedId = Main.layoutManager.connect('monitors-changed', () => {
@@ -183,31 +184,41 @@ export class DynamicIsland {
         });
         prefsBox.add_child(this._breakControl.row);
 
-        const soundRow = new St.BoxLayout({
+        const soundControl = this._createSwitchRow('Sound', 'sound-enabled');
+        this._soundSwitch = soundControl.toggle;
+        prefsBox.add_child(soundControl.row);
+
+        const panelLabelControl = this._createSwitchRow('Panel Timer', 'show-panel-label');
+        this._panelLabelSwitch = panelLabelControl.toggle;
+        prefsBox.add_child(panelLabelControl.row);
+
+        this._bodyContent.add_child(prefsBox);
+    }
+
+    _createSwitchRow(title, settingKey) {
+        const row = new St.BoxLayout({
             style_class: 'sbr-pref-row',
             x_expand: true,
         });
-        soundRow.add_child(new St.Label({
-            text: 'Sound',
+        row.add_child(new St.Label({
+            text: title,
             style_class: 'sbr-pref-label',
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         }));
-        this._soundSwitch = new PopupMenu.Switch(this._settings.get_boolean('sound-enabled'));
-        this._soundSwitch.reactive = false;
-        const soundButton = new St.Button({
+        const toggle = new PopupMenu.Switch(this._settings.get_boolean(settingKey));
+        toggle.reactive = false;
+        const button = new St.Button({
             style_class: 'sbr-switch-button',
-            child: this._soundSwitch,
+            child: toggle,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        soundButton.connect('clicked', () => {
-            const current = this._settings.get_boolean('sound-enabled');
-            this._settings.set_boolean('sound-enabled', !current);
+        button.connect('clicked', () => {
+            const current = this._settings.get_boolean(settingKey);
+            this._settings.set_boolean(settingKey, !current);
         });
-        soundRow.add_child(soundButton);
-        prefsBox.add_child(soundRow);
-
-        this._bodyContent.add_child(prefsBox);
+        row.add_child(button);
+        return {row, toggle};
     }
 
     _createStepperRow(title, onStep) {
@@ -794,6 +805,7 @@ export class DynamicIsland {
         this._workControl.update(this._settings.get_int('work-duration'), 0, WORK_MAX);
         this._breakControl.update(this._settings.get_int('break-duration'), 0, BREAK_MAX);
         this._soundSwitch.state = this._settings.get_boolean('sound-enabled');
+        this._panelLabelSwitch.state = this._settings.get_boolean('show-panel-label');
         this._syncActions();
     }
 
